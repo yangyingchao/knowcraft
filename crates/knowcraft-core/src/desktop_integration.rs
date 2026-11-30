@@ -7,6 +7,8 @@ mod context;
 mod desktop_entry;
 mod error;
 mod file_manager;
+mod files;
+mod noctalia;
 mod portal;
 mod resources;
 mod state;
@@ -19,6 +21,7 @@ use std::path::Path;
 pub use activation::{Activation, ActivationState, FrontendRefresh};
 pub use error::{Details, Error, ErrorCode, Message, MessageCode};
 pub use file_manager::FileManagerStatus;
+pub use noctalia::NoctaliaStatus;
 pub use portal::PortalStatus;
 
 pub(crate) const DESKTOP_ID: &str = "io.github.knowcraft.Knowcraft.desktop";
@@ -37,16 +40,24 @@ pub enum Component {
     Desktop,
     Portal,
     FileManager,
+    /// noctalia 的用户模板：装的是主题渲染模板，不是 D-Bus 服务。
+    Noctalia,
 }
 
 impl Component {
-    pub const ALL: [Self; 3] = [Self::Desktop, Self::Portal, Self::FileManager];
+    pub const ALL: [Self; 4] = [
+        Self::Desktop,
+        Self::Portal,
+        Self::FileManager,
+        Self::Noctalia,
+    ];
 
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "desktop" => Some(Self::Desktop),
             "portal" => Some(Self::Portal),
             "file-manager" => Some(Self::FileManager),
+            "noctalia" => Some(Self::Noctalia),
             _ => None,
         }
     }
@@ -56,6 +67,7 @@ impl Component {
             Self::Desktop => "desktop",
             Self::Portal => "portal",
             Self::FileManager => "file-manager",
+            Self::Noctalia => "noctalia",
         }
     }
 }
@@ -130,6 +142,20 @@ pub fn install(component: Component, executable: &Path) -> Result<Outcome, Error
                 warning: None,
             }
         }
+        Component::Noctalia => {
+            noctalia::install(&context, &mut state)?;
+            state::write(&context, &state)?;
+            Outcome {
+                component,
+                message: Message::with_details(
+                    MessageCode::NoctaliaInstalled,
+                    "Installed the Noctalia template that renders the active palette as a Knowcraft theme.",
+                    Details::new()
+                        .with("path", noctalia::template_target(&context).display().to_string()),
+                ),
+                warning: None,
+            }
+        }
     };
     Ok(outcome)
 }
@@ -198,6 +224,23 @@ pub fn uninstall(component: Component) -> Result<Outcome, Error> {
                 warning: None,
             }
         }
+        Component::Noctalia => {
+            let preserved = noctalia::uninstall(&context, &mut state)?;
+            state::write(&context, &state)?;
+            Outcome {
+                component,
+                message: Message::new(
+                    MessageCode::NoctaliaUninstalled,
+                    "Removed the Noctalia template registration and its template file.",
+                ),
+                warning: preserved.then(|| {
+                    Message::new(
+                        MessageCode::NoctaliaFilesPreserved,
+                        "Kept the template file: it changed after installation.",
+                    )
+                }),
+            }
+        }
     };
     Ok(outcome)
 }
@@ -211,6 +254,7 @@ pub fn install_all(executable: &Path) -> Vec<(Component, Result<Outcome, Error>)
 
 pub fn uninstall_all() -> Vec<(Component, Result<Outcome, Error>)> {
     [
+        Component::Noctalia,
         Component::FileManager,
         Component::Portal,
         Component::Desktop,
@@ -235,6 +279,10 @@ pub fn desktop_status() -> Result<DesktopStatus, Error> {
         icon: desktop_entry::icon_installed(&context),
         entry_present: desktop_entry::entry_present(&context),
     })
+}
+
+pub fn noctalia_status() -> Result<NoctaliaStatus, Error> {
+    Ok(noctalia::status(&context::SetupContext::from_environment()?))
 }
 
 /// 已安装的 portal 服务指向旧 inode 时重启前后端；启动时调用。

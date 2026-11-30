@@ -28,6 +28,9 @@ pub enum MessageCode {
     PortalUninstalled,
     FileManagerInstalled,
     FileManagerUninstalled,
+    NoctaliaInstalled,
+    NoctaliaUninstalled,
+    NoctaliaFilesPreserved,
     PortalRestartWarning,
     DesktopFilesPreserved,
 }

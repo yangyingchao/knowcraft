@@ -16,3 +16,6 @@ pub(crate) const DESKTOP_ENTRY: &[u8] =
 
 pub(crate) const DESKTOP_ICON: &[u8] =
     include_bytes!("../../resources/desktop/icons/scalable/apps/io.github.knowcraft.Knowcraft.svg");
+
+/// noctalia 用户模板的 payload；安装时写进用户的 noctalia 配置目录。
+pub(crate) const NOCTALIA_TEMPLATE: &str = include_str!("../../resources/noctalia/noctalia.toml");

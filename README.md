@@ -119,7 +119,7 @@ cargo run -p knowcraft-cli -- <子命令>
 | `init <shell>` | 输出 bash、zsh 或 fish 补全脚本，配合 `source <(kc init zsh)` 使用 |
 | `search <query>` | 全文检索，输出 `文档id 路径`；`--json`/`--jsonl` 输出结构化结果，`--limit` 设上限（默认 50，0 与 -1 表示全部） |
 | `ls [dir]` | 列出目录条目；支持 `inbox:/` 等别名与 `trash:/`；`--json`/`--jsonl` 输出结构化结果 |
-| `status [component]` | 输出数据目录、已索引文档数、inbox 数量；指定 desktop、portal 或 file-manager 时改为输出安装状态 |
+| `status [component]` | 输出数据目录、已索引文档数、inbox 数量；指定 desktop、portal、file-manager 或 noctalia 时改为输出安装状态 |
 | `index` | 重建 tantivy 索引；`--reindex` 全量重建，`--path` 限定范围，`--threads` 指定并行数，`--verbose` 逐文档输出 |
 | `cleanup` | 清理数据库中文件已不存在的失效条目 |
 | `upgrade` | 迁移数据库 schema 并报告回填数量 |
@@ -139,8 +139,8 @@ cargo run -p knowcraft-cli -- <子命令>
 | `annotations list <id>\|sync` | 列出文档注释，或扫描全部 PDF 回写注释 |
 | `ai prepare` | 准备 Hermes API Server 的密钥，必要时重启 Gateway |
 | `run gui [--ai]` | 在私有 D-Bus 会话中启动 GUI；`--ai` 注入 Hermes 密钥 |
-| `install <component>` | 安装桌面集成：desktop、portal、file-manager 或 all |
-| `uninstall <component>` | 卸载桌面集成 |
+| `install <component>` | 安装桌面集成与 noctalia 模板：desktop、portal、file-manager、noctalia 或 all |
+| `uninstall <component>` | 卸载桌面集成与 noctalia 模板 |
 | `activate dbus [component]` | 触发桌面集成 D-Bus 服务的按需激活 |
 | `doc-server [ERROR-LOGFILE]` | 为 edoc-tools 提供文档查看服务，协议兼容其 `epdfinfo` 后端 |
 | `sendto list\|send` | 列出外部插件，或把文件发送给指定插件 |

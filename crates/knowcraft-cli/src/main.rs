@@ -119,7 +119,9 @@ enum ActivateCmd {
 #[derive(Subcommand)]
 enum AiCmd {
     /// 准备 Hermes 默认 profile 的 API Server，必要时重启 Gateway
-    #[command(long_about = "准备 Hermes 默认 profile 的 API Server；从 Gateway 外的终端运行，必要时重启 Gateway。")]
+    #[command(
+        long_about = "准备 Hermes 默认 profile 的 API Server；从 Gateway 外的终端运行，必要时重启 Gateway。"
+    )]
     Prepare,
 }
 
@@ -310,7 +312,7 @@ enum Cmd {
     /// 查看数据目录、索引文档数与 inbox 计数
     #[command(
         long_about = "查看数据目录、索引文档数与 inbox 计数\n\n索引文档数统计 lifecycle 为 pending 与 archived 的已登记文档；\
-        inbox 计数取自 inbox 目录。\n\n指定桌面集成分量时（desktop、portal、file-manager）改为输出该分量的安装状态，\
+        inbox 计数取自 inbox 目录。\n\n指定桌面集成分量时（desktop、portal、file-manager、noctalia）改为输出该分量的安装状态，\
         不打开数据库。\n\n--json 输出结构化对象，供脚本与 Emacs 消费。"
     )]
     Status {
@@ -496,7 +498,9 @@ enum Cmd {
         url: String,
     },
     /// 生成或查看已登记文档的 AI 摘要
-    #[command(long_about = "生成或查看已登记文档的 AI 摘要\n\n只接受知识库内已登记的本地文档；已有摘要直接输出，否则提取正文并请求 Hermes API Server。KNOWCRAFT_HERMES_API_KEY 提供鉴权密钥；地址和模型从 Knowcraft 配置的 [ai] 读取。正文不超过 128 KiB 时直送，超过则分段摘要并合并。--note 另把摘要写成 notes/ 下的 Markdown 笔记并登记。")]
+    #[command(
+        long_about = "生成或查看已登记文档的 AI 摘要\n\n只接受知识库内已登记的本地文档；已有摘要直接输出，否则提取正文并请求 Hermes API Server。KNOWCRAFT_HERMES_API_KEY 提供鉴权密钥；地址和模型从 Knowcraft 配置的 [ai] 读取。正文不超过 128 KiB 时直送，超过则分段摘要并合并。--note 另把摘要写成 notes/ 下的 Markdown 笔记并登记。"
+    )]
     Summary {
         /// 已登记的本地文档路径
         path: PathBuf,
@@ -530,27 +534,29 @@ enum Cmd {
         #[command(subcommand)]
         cmd: RunCmd,
     },
-    /// 安装桌面集成：desktop、portal、file-manager 或 all
+    /// 安装桌面集成：desktop、portal、file-manager、noctalia 或 all
     #[command(
-        long_about = "安装桌面集成\n\n分量：desktop 安装 desktop 入口与图标；portal 安装文件选择器后端；\
-        file-manager 将 Knowcraft 设为默认文件管理器，要求 desktop 已安装；all 依 desktop、portal、\
-        file-manager 顺序安装，单步失败不阻断后续。\n\n服务文件需要 GUI 可执行文件，默认先找 kc 同目录的 \
+        long_about = "安装桌面集成与 noctalia 模板\n\n分量：desktop 安装 desktop 入口与图标；portal 安装文件选择器后端；\
+        file-manager 将 Knowcraft 设为默认文件管理器，要求 desktop 已安装；noctalia 安装把 noctalia \
+        调色板渲染成 Knowcraft 主题的用户模板。all 依 desktop、portal、file-manager、noctalia 顺序安装，\
+        单步失败不阻断后续。\n\n服务文件需要 GUI 可执行文件，默认先找 kc 同目录的 \
         knowcraft，再在 PATH 中查找；可用 --executable 覆盖。"
     )]
     Install {
-        /// 分量：desktop、portal、file-manager 或 all
+        /// 分量：desktop、portal、file-manager、noctalia 或 all
         component: String,
         /// GUI 可执行文件路径；省略时自动查找 knowcraft
         #[arg(long, value_name = "PATH")]
         executable: Option<PathBuf>,
     },
-    /// 卸载桌面集成：desktop、portal、file-manager 或 all
+    /// 卸载桌面集成：desktop、portal、file-manager、noctalia 或 all
     #[command(
-        long_about = "卸载桌面集成\n\nall 依 file-manager、portal、desktop 顺序卸载。卸载 file-manager 时恢复\
-        之前的默认处理程序；卸载 desktop 时恢复或删除安装前的文件。"
+        long_about = "卸载桌面集成与 noctalia 模板\n\nall 依 noctalia、file-manager、portal、desktop 顺序卸载。卸载 file-manager 时恢复\
+        之前的默认处理程序；卸载 desktop 时恢复或删除安装前的文件；卸载 noctalia 时摘掉模板注册条目，\
+        模板文件在安装后被改过则保留。"
     )]
     Uninstall {
-        /// 分量：desktop、portal、file-manager 或 all
+        /// 分量：desktop、portal、file-manager、noctalia 或 all
         component: String,
     },
     /// 触发桌面集成 D-Bus 服务的按需激活
@@ -1364,7 +1370,11 @@ fn run_doc_server(error_log: Option<&str>) -> anyhow::Result<()> {
                 let Some(parsed) = ParsedLine::parse(&text) else {
                     continue;
                 };
-                match knowcraft_core::viewer::commands::run(&mut session, &parsed.name, &parsed.args) {
+                match knowcraft_core::viewer::commands::run(
+                    &mut session,
+                    &parsed.name,
+                    &parsed.args,
+                ) {
                     Ok((response, flow)) => {
                         let _ = writer.write_all(&response.buf);
                         let _ = writer.flush();
@@ -1472,7 +1482,10 @@ fn file_ops(store: &Store, data_dir: &std::path::Path) -> anyhow::Result<FileOps
 }
 
 /// 在 `parent` 下建当天日期目录，冲突时按 core 的候选序列递增。
-fn create_dated_folder(ops: &FileOps, parent: &std::path::Path) -> anyhow::Result<std::path::PathBuf> {
+fn create_dated_folder(
+    ops: &FileOps,
+    parent: &std::path::Path,
+) -> anyhow::Result<std::path::PathBuf> {
     let day = knowcraft_core::util::date_folder_name()?;
     for attempt in 0..knowcraft_core::util::DATE_FOLDER_ATTEMPTS {
         let candidate = parent.join(knowcraft_core::util::date_folder_candidate(&day, attempt));
@@ -1819,6 +1832,23 @@ fn run_desktop_status(component: &str, json: bool) -> anyhow::Result<()> {
                 return Ok(());
             }
         }
+        Component::Noctalia => {
+            let status = desktop_integration::noctalia_status()
+                .map_err(|error| anyhow::anyhow!(desktop_error_text(&error)))?;
+            if json {
+                serde_json::json!({
+                    "component": "noctalia",
+                    "template": status.template,
+                    "registered": status.registered,
+                })
+            } else {
+                println!(
+                    "noctalia: template={} registered={}",
+                    status.template, status.registered
+                );
+                return Ok(());
+            }
+        }
     };
     let mut output = serde_json::to_vec(&payload)?;
     output.push(b'\n');
@@ -1831,10 +1861,12 @@ fn desktop_component(value: &str) -> anyhow::Result<Component> {
         anyhow::anyhow!(
             "{}",
             if locale_is_chinese() {
-                format!("未知的桌面集成分量：{value}；可用 desktop、portal、file-manager、all")
+                format!(
+                    "未知的桌面集成分量：{value}；可用 desktop、portal、file-manager、noctalia、all"
+                )
             } else {
                 format!(
-                    "unknown desktop integration component: {value}; use desktop, portal, file-manager, or all"
+                    "unknown desktop integration component: {value}; use desktop, portal, file-manager, noctalia, or all"
                 )
             }
         )
@@ -1969,6 +2001,16 @@ fn desktop_message_text(message: &DesktopMessage) -> String {
                 format!("已移除默认文件管理器集成，恢复为：{restored}")
             }
         }
+        MessageCode::NoctaliaInstalled => {
+            let path = desktop_message_detail(message, "path");
+            if path.is_empty() {
+                "已安装 noctalia 用户模板".to_owned()
+            } else {
+                format!("已安装 noctalia 用户模板：{path}")
+            }
+        }
+        MessageCode::NoctaliaUninstalled => "已移除 noctalia 用户模板".to_owned(),
+        MessageCode::NoctaliaFilesPreserved => "模板文件在安装后被改过，已保留".to_owned(),
         MessageCode::PortalRestartWarning => {
             "门户服务未能完全重启，注销并重新登录后再测试".to_owned()
         }
@@ -1993,13 +2035,13 @@ fn run_activate_group(cmd: &ActivateCmd) -> anyhow::Result<()> {
         None | Some("all") => vec![Component::Portal, Component::FileManager],
         Some(value) => {
             let component = desktop_component(value)?;
-            if component == Component::Desktop {
+            if matches!(component, Component::Desktop | Component::Noctalia) {
                 anyhow::bail!(
                     "{}",
                     if locale_is_chinese() {
-                        "desktop 分量没有对应的 D-Bus 服务"
+                        format!("{} 分量没有对应的 D-Bus 服务", component.as_str())
                     } else {
-                        "the desktop component has no D-Bus service"
+                        format!("the {} component has no D-Bus service", component.as_str())
                     }
                 );
             }
@@ -2082,8 +2124,7 @@ mod tests {
 
     #[test]
     fn dated_folder_creation_numbers_collisions() {
-        let root =
-            std::env::temp_dir().join(format!("kc-mkdir-date-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("kc-mkdir-date-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("inbox")).unwrap();
         let store = Store::open(&root).unwrap();

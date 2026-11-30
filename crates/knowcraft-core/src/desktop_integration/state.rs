@@ -33,6 +33,14 @@ pub(crate) struct State {
     pub(crate) file_manager: Option<FileManagerState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) desktop: Option<DesktopState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) noctalia: Option<NoctaliaState>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub(crate) struct NoctaliaState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) template: Option<FileRecord>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -125,7 +133,11 @@ pub(crate) fn load(context: &SetupContext, mode: LoadMode) -> Result<State, Erro
 
 pub(crate) fn write(context: &SetupContext, state: &State) -> Result<(), Error> {
     let path = state_file(context);
-    if state.portal.is_none() && state.file_manager.is_none() && state.desktop.is_none() {
+    if state.portal.is_none()
+        && state.file_manager.is_none()
+        && state.desktop.is_none()
+        && state.noctalia.is_none()
+    {
         remove_if_exists(&path)?;
         remove_empty_directory(&context.state_root())?;
         return Ok(());

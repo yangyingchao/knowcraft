@@ -4,6 +4,8 @@
 
 ### Added
 - kc search 支持 exts: 前缀按扩展名过滤，多扩展名逗号分隔取并集
+- kc install noctalia 安装 noctalia 用户模板，把 noctalia 调色板渲染成 Knowcraft 主题；
+  noctalia 一并纳入 kc install all、kc uninstall all 与 kc status
 ### Changed
 - 文件信息去掉权限编辑，列表权限列只显示符号串
 - 去掉 Ghostty 的 +new-window 特判与版本探测

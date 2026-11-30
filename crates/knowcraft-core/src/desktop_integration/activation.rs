@@ -62,10 +62,13 @@ pub(crate) fn activate(component: Component) -> Result<Activation, Error> {
     let name = match component {
         Component::Portal => PORTAL_NAME,
         Component::FileManager => FILE_MANAGER_NAME,
-        Component::Desktop => {
+        Component::Desktop | Component::Noctalia => {
             return Err(Error::new(
                 ErrorCode::InvalidState,
-                "The desktop component has no D-Bus service to activate",
+                format!(
+                    "The {} component has no D-Bus service to activate",
+                    component.as_str()
+                ),
             ));
         }
     };
@@ -226,9 +229,7 @@ fn gdbus(arguments: &[&str]) -> Result<String, Error> {
             ErrorCode::CommandFailed,
             format!(
                 "gdbus failed for {}",
-                arguments.last()
-                    .copied()
-                    .unwrap_or("a D-Bus service")
+                arguments.last().copied().unwrap_or("a D-Bus service")
             ),
             Details::new().with("command", "gdbus"),
         ));

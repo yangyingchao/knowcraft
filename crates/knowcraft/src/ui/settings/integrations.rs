@@ -1163,6 +1163,9 @@ fn desktop_message_text(code: MessageCode) -> String {
         MessageCode::PortalUninstalled => "File chooser backend removed",
         MessageCode::FileManagerInstalled => "Knowcraft is now the default file manager",
         MessageCode::FileManagerUninstalled => "Default file manager integration removed",
+        MessageCode::NoctaliaInstalled => "Noctalia template installed",
+        MessageCode::NoctaliaUninstalled => "Noctalia template removed",
+        MessageCode::NoctaliaFilesPreserved => "Files changed after installation were kept",
         MessageCode::DesktopFilesPreserved => "Files changed after installation were kept",
         MessageCode::PortalRestartWarning => {
             "Portal services could not be fully reloaded. Log out and back in before testing."
