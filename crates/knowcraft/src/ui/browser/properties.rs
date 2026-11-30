@@ -8,10 +8,10 @@ use crate::ui::browser::desktop::open_location;
 use crate::ui::browser::entry::{entry_icon, format_file_size};
 use crate::ui::browser::paths::{PinAction, compact_display_path, is_trash_root, pin_action_for};
 use crate::ui::browser::{PinStatus, ViewState};
-use crate::ui::controls::{ModalTone, form_check_button, modal_layout, properties_action};
+use crate::ui::controls::{ModalTone, modal_layout, properties_action};
 use crate::ui::modal::{
     ModalHost, close_on_escape, dismiss_modal_layer, focus_modal_layer, modal_layer,
-    remember_modal_focus, show_error_dialog,
+    remember_modal_focus,
 };
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -174,23 +174,9 @@ fn properties_size_row(parent: &gtk::Box, value: &str, spinner: &gtk::Spinner) -
     size
 }
 
-#[derive(Clone)]
-struct PermissionRow {
-    identity: gtk::Label,
-    bits: [gtk::Button; 3],
-}
-
-#[derive(Clone)]
-struct PermissionEditor {
-    mode: Rc<Cell<Option<u32>>>,
-    changing: Rc<Cell<bool>>,
-    syncing: Rc<Cell<bool>>,
-    mode_label: gtk::Label,
-    rows: [PermissionRow; 3],
-    executable: gtk::CheckButton,
-}
-
-fn permission_row(parent: &gtk::Box, label: &str) -> PermissionRow {
+/// A read-only permissions row: the role, then who fills it. Returns the identity
+/// label so the queried owner and group can be written into it.
+fn permission_row(parent: &gtk::Box, label: &str) -> gtk::Label {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     row.add_css_class("properties-permission-row");
     let title = gtk::Label::new(Some(&crate::i18n::tr(label)));
@@ -199,124 +185,13 @@ fn permission_row(parent: &gtk::Box, label: &str) -> PermissionRow {
     let identity = gtk::Label::new(Some("—"));
     identity.add_css_class("properties-permission-identity");
     identity.set_xalign(0.0);
-    let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    spacer.set_hexpand(true);
-    // Not a real toggle button: a click requests a chmod, the pressed state
-    // follows the requested mode, and it rolls back if the chmod fails.
-    let bit = || {
-        let button = gtk::Button::builder()
-            .label("—")
-            .accessible_role(gtk::AccessibleRole::ToggleButton)
-            .build();
-        // The visible `r`/`w`/`x` label would otherwise name the bit.
-        crate::ui::accessibility::clear_labelled_by(&button);
-        button.add_css_class("properties-permission-bit");
-        button.set_sensitive(false);
-        button
-    };
-    let [read, write, execute] = [bit(), bit(), bit()];
     row.append(&title);
     row.append(&identity);
-    row.append(&spacer);
-    row.append(&read);
-    row.append(&write);
-    row.append(&execute);
     parent.append(&row);
-    PermissionRow {
-        identity,
-        bits: [read, write, execute],
-    }
+    identity
 }
 
-fn set_permission_row(row: &PermissionRow, mode: u32, shift: u32) {
-    let value = (mode >> shift) & 0o7;
-    row.bits[0].set_label(if value & 0o4 != 0 { "r" } else { "—" });
-    row.bits[1].set_label(if value & 0o2 != 0 { "w" } else { "—" });
-    row.bits[2].set_label(if value & 0o1 != 0 { "x" } else { "—" });
-    for (index, permission) in row.bits.iter().enumerate() {
-        let enabled = value & [0o4, 0o2, 0o1][index] != 0;
-        if enabled {
-            permission.add_css_class("enabled");
-        } else {
-            permission.remove_css_class("enabled");
-        }
-        crate::ui::accessibility::set_pressed(permission, enabled);
-    }
-}
-
-fn set_permission_editor_sensitive(editor: &PermissionEditor, sensitive: bool) {
-    for row in &editor.rows {
-        for button in &row.bits {
-            button.set_sensitive(sensitive);
-        }
-    }
-    editor.executable.set_sensitive(sensitive);
-}
-
-fn update_permission_editor(editor: &PermissionEditor, mode: u32) {
-    editor.mode_label.set_text(&format_permissions(mode));
-    set_permission_row(&editor.rows[0], mode, 6);
-    set_permission_row(&editor.rows[1], mode, 3);
-    set_permission_row(&editor.rows[2], mode, 0);
-    editor.syncing.set(true);
-    editor.executable.set_active(mode & 0o111 != 0);
-    editor.syncing.set(false);
-}
-
-fn request_permission_change(
-    file: gio::File,
-    requested_mode: u32,
-    editor: PermissionEditor,
-    parent: gtk::Widget,
-) {
-    if editor.changing.replace(true) {
-        return;
-    }
-    let previous_mode = editor.mode.replace(Some(requested_mode));
-    update_permission_editor(&editor, requested_mode);
-    set_permission_editor_sensitive(&editor, false);
-    let attributes = gio::FileInfo::new();
-    attributes.set_attribute_uint32("unix::mode", requested_mode & 0o7777);
-    glib::MainContext::default().spawn_local(async move {
-        match file
-            .set_attributes_future(
-                &attributes,
-                gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
-                glib::Priority::DEFAULT,
-            )
-            .await
-        {
-            Ok(_) => {}
-            Err(error) => {
-                if let Some(mode) = previous_mode {
-                    editor.mode.set(Some(mode));
-                    update_permission_editor(&editor, mode);
-                }
-                tracing::warn!(%error, "unable to change file permissions");
-                show_error_dialog(
-                    &parent,
-                    &crate::i18n::tr("Unable to change permissions"),
-                    &error.to_string(),
-                );
-            }
-        }
-        editor.changing.set(false);
-        set_permission_editor_sensitive(&editor, true);
-    });
-}
-
-fn toggled_permission(mode: u32, mask: u32) -> u32 {
-    mode ^ mask
-}
-
-fn with_execute_permissions(mode: u32, executable: bool) -> u32 {
-    if executable {
-        mode | 0o111
-    } else {
-        mode & !0o111
-    }
-}
-
+/// The file type and the nine permission characters, without the octal mode.
 pub fn format_permissions(mode: u32) -> String {
     let kind = if mode & 0o170000 == 0o040000 {
         'd'
@@ -338,7 +213,7 @@ pub fn format_permissions(mode: u32) -> String {
     ] {
         symbolic.push(if mode & mask != 0 { character } else { '-' });
     }
-    format!("{symbolic}  {:03o}", mode & 0o777)
+    symbolic
 }
 
 fn directory_counts_label(summary: &DirectorySummary) -> String {
@@ -572,13 +447,7 @@ impl ViewState {
         permissions.append(&permissions_header);
         let owner = permission_row(&permissions, "Owner");
         let group = permission_row(&permissions, "permissions.group");
-        let others = permission_row(&permissions, "Others");
-        let executable_label = crate::i18n::tr("Allow executing file as a program (+x)");
-        let compact_executable_label = crate::i18n::tr("Executable (+x)");
-        let executable = form_check_button(&executable_label);
-        executable.add_css_class("properties-executable");
         let responsive_actions = layout.actions.clone();
-        let responsive_executable = executable.clone();
         layout.content.add_tick_callback(move |content, _| {
             let compact = content.has_css_class("modal-constrained");
             let orientation = if compact {
@@ -590,20 +459,8 @@ impl ViewState {
                 responsive_actions.set_orientation(orientation);
                 responsive_actions.set_homogeneous(!compact);
             }
-            let visible_label = if compact {
-                compact_executable_label.as_str()
-            } else {
-                executable_label.as_str()
-            };
-            if responsive_executable.label().as_deref() != Some(visible_label) {
-                responsive_executable.set_label(Some(visible_label));
-                crate::ui::accessibility::set_label(&responsive_executable, &executable_label);
-            }
             glib::ControlFlow::Continue
         });
-        executable.set_sensitive(false);
-        executable.set_visible(!is_directory);
-        permissions.append(&executable);
         layout.body.append(&permissions);
 
         layout.actions.add_css_class("properties-actions");
@@ -662,82 +519,6 @@ impl ViewState {
             layer.connect_unrealize(move |_| load.cancel());
         }
 
-        let permission_editor = PermissionEditor {
-            mode: Rc::new(Cell::new(None)),
-            changing: Rc::new(Cell::new(false)),
-            syncing: Rc::new(Cell::new(false)),
-            mode_label: permissions_mode.clone(),
-            rows: [owner.clone(), group.clone(), others.clone()],
-            executable: executable.clone(),
-        };
-        for (row, masks, bits) in [
-            (
-                &owner,
-                [0o400, 0o200, 0o100],
-                [
-                    ("Owner read", "Toggle owner read permission"),
-                    ("Owner write", "Toggle owner write permission"),
-                    ("Owner execute", "Toggle owner execute permission"),
-                ],
-            ),
-            (
-                &group,
-                [0o040, 0o020, 0o010],
-                [
-                    ("Group read", "Toggle group read permission"),
-                    ("Group write", "Toggle group write permission"),
-                    ("Group execute", "Toggle group execute permission"),
-                ],
-            ),
-            (
-                &others,
-                [0o004, 0o002, 0o001],
-                [
-                    ("Others read", "Toggle others read permission"),
-                    ("Others write", "Toggle others write permission"),
-                    ("Others execute", "Toggle others execute permission"),
-                ],
-            ),
-        ] {
-            for ((button, mask), (label, description)) in row.bits.iter().zip(masks).zip(bits) {
-                crate::ui::accessibility::set_label(button, &crate::i18n::tr(label));
-                crate::ui::accessibility::set_description(
-                    button,
-                    Some(&crate::i18n::tr(description)),
-                );
-                let edited_file = gio_file_for_location(&location);
-                let editor = permission_editor.clone();
-                let parent = layer.clone();
-                button.connect_clicked(move |_| {
-                    let Some(mode) = editor.mode.get() else {
-                        return;
-                    };
-                    request_permission_change(
-                        edited_file.clone(),
-                        toggled_permission(mode, mask),
-                        editor.clone(),
-                        parent.clone().upcast(),
-                    );
-                });
-            }
-        }
-        let executable_file = gio_file_for_location(&location);
-        let executable_editor = permission_editor.clone();
-        let executable_parent = layer.clone();
-        executable.connect_toggled(move |button| {
-            if executable_editor.syncing.get() {
-                return;
-            }
-            let Some(mode) = executable_editor.mode.get() else {
-                return;
-            };
-            request_permission_change(
-                executable_file.clone(),
-                with_execute_permissions(mode, button.is_active()),
-                executable_editor.clone(),
-                executable_parent.clone().upcast(),
-            );
-        });
         let closing_layer = layer.clone();
         let closing_overlay = window_overlay.clone();
         let closing_root = blurred_root.clone();
@@ -867,16 +648,10 @@ impl ViewState {
             }
             let mode = info.attribute_uint32("unix::mode");
             if mode != 0 {
-                permission_editor.mode.set(Some(mode));
-                update_permission_editor(&permission_editor, mode);
-                set_permission_editor_sensitive(&permission_editor, true);
+                permissions_mode.set_text(&format_permissions(mode));
             }
-            owner
-                .identity
-                .set_text(info.attribute_string("owner::user").as_deref().unwrap_or("—"));
-            group
-                .identity
-                .set_text(info.attribute_string("owner::group").as_deref().unwrap_or("—"));
+            owner.set_text(info.attribute_string("owner::user").as_deref().unwrap_or("—"));
+            group.set_text(info.attribute_string("owner::group").as_deref().unwrap_or("—"));
         });
     }
 }

@@ -601,8 +601,7 @@ fn portal_reveal_and_window_steps_parse_and_reject_what_they_cannot_mean() {
         r#"{"reveal":{"role":"button"}}"#,
         r#"{"reveal_control":{"entry":"a"}}"#,
         r#"{"open_menu":{"role":"button","name":"A"},"until":{"menu_items":{}},"open_states":[]}"#,
-        r#"{"wait":{"file":{"path":"/a","exists":true,"mode_bits":{"mask":"100","set":true}}}}"#,
-        r#"{"wait":{"file":{"path":"/a","mode_bits":{"mask":"9","set":true}}}}"#,
+        r#"{"wait":{"file":{"path":"/a"}}}"#,
         r#"{"wait":{"present":{"role":["*","button"]}}}"#,
         r#"{"wait":{"present":{"role":"list item","has":{"entry":"a"}}}}"#,
     ] {

@@ -16,7 +16,7 @@ use crate::{
     ui::preferences::{ListColumnId, ListColumns, PreferenceManager},
 };
 
-const LIST_COLUMN_WIDTHS: [i32; 5] = [160, 160, 90, 120, 150];
+const LIST_COLUMN_WIDTHS: [i32; 5] = [160, 88, 90, 120, 150];
 const LIST_COLUMN_MIN_WIDTHS: [i32; 5] = [160, 80, 70, 80, 110];
 /// How close to a heading's trailing edge a press resizes rather than reorders.
 const RESIZE_EDGE: f64 = 8.0;

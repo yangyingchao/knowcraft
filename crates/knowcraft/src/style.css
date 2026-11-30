@@ -4395,66 +4395,6 @@ dropdown.form-control popover row:selected check {
   min-width: 72px;
 }
 
-.properties-permission-bit {
-  background: transparent;
-  border: 1px solid alpha(@knowcraft_border, 0.34);
-  border-radius: 4px;
-  box-shadow: none;
-  color: @knowcraft_dim_text;
-  min-height: 20px;
-  min-width: 28px;
-  padding: 0;
-}
-
-.properties-permission-bit:hover {
-  background: alpha(@knowcraft_accent, 0.12);
-  border-color: @knowcraft_accent;
-  color: @knowcraft_text;
-}
-
-.properties-permission-bit:active {
-  background: alpha(@knowcraft_accent, 0.22);
-}
-
-.properties-permission-bit:focus-visible {
-  border-color: @knowcraft_accent;
-  outline: 2px solid alpha(@knowcraft_accent, 0.48);
-  outline-offset: 1px;
-}
-
-.properties-permission-bit.enabled {
-  background: alpha(@knowcraft_highlight, 0.48);
-  border-color: @knowcraft_accent;
-  color: @knowcraft_accent;
-}
-
-.properties-permission-bit:disabled {
-  opacity: 0.58;
-}
-
-.properties-executable {
-  color: @knowcraft_text;
-  margin-top: 4px;
-  padding: 0;
-}
-
-.properties-executable check {
-  background: @knowcraft_surface;
-  border-color: @knowcraft_border;
-  color: @knowcraft_accent;
-}
-
-.properties-executable:hover check,
-.properties-executable:focus-visible check {
-  border-color: @knowcraft_accent;
-}
-
-.properties-executable:checked check {
-  background: @knowcraft_accent;
-  border-color: @knowcraft_accent;
-  color: @knowcraft_surface;
-}
-
 .properties-actions {
   padding: 12px 20px;
 }

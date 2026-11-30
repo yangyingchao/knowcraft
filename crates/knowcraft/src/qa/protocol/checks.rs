@@ -112,17 +112,7 @@ pub(crate) struct MentionCheck {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FileCheck {
     pub(crate) path: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) exists: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) mode_bits: Option<ModeBits>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct ModeBits {
-    pub(crate) mask: String,
-    pub(crate) set: bool,
+    pub(crate) exists: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]

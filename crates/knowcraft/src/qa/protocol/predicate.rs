@@ -249,24 +249,12 @@ impl<'de> Deserialize<'de> for Predicate {
                 "largest_image takes size or exceeds, not both",
             ));
         }
-        if let Check::File(file) = &check {
-            if !file.path.starts_with('/') {
-                return Err(serde::de::Error::custom(
-                    "file takes an absolute path, such as $fixture/todo.txt",
-                ));
-            }
-            if file.exists.is_some() == file.mode_bits.is_some() {
-                return Err(serde::de::Error::custom(
-                    "file takes exactly one of exists and mode_bits",
-                ));
-            }
-            if let Some(bits) = &file.mode_bits
-                && u32::from_str_radix(&bits.mask, 8).is_err()
-            {
-                return Err(serde::de::Error::custom(
-                    "mode_bits takes an octal mask such as \"100\"",
-                ));
-            }
+        if let Check::File(file) = &check
+            && !file.path.starts_with('/')
+        {
+            return Err(serde::de::Error::custom(
+                "file takes an absolute path, such as $fixture/todo.txt",
+            ));
         }
         if field.is_some_and(|field| field.of.is_some() && field.name.is_some()) {
             return Err(serde::de::Error::custom(

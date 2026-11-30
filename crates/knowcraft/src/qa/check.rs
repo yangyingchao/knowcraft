@@ -434,25 +434,11 @@ impl Controller {
                 .map_err(|error| error.message().to_owned())?;
                 verdict(found.is_some(), json!(false))
             }
-            Check::File(file) => match (&file.exists, &file.mode_bits) {
-                (_, Some(bits)) => {
-                    use std::os::unix::fs::PermissionsExt as _;
-                    let mask =
-                        u32::from_str_radix(&bits.mask, 8).map_err(|error| error.to_string())?;
-                    match observe::off_ui_thread(|| std::fs::metadata(&file.path)) {
-                        Ok(metadata) => {
-                            let mode = metadata.permissions().mode();
-                            verdict((mode & mask != 0) == bits.set, json!(format!("{mode:o}")))
-                        }
-                        Err(error) => Err(mismatch(json!(error.to_string()))),
-                    }
-                }
-                (exists, None) => {
-                    let found =
-                        observe::off_ui_thread(|| Path::new(&file.path).symlink_metadata().is_ok());
-                    verdict(Some(found) == *exists, json!(found))
-                }
-            },
+            Check::File(file) => {
+                let found =
+                    observe::off_ui_thread(|| Path::new(&file.path).symlink_metadata().is_ok());
+                verdict(found == file.exists, json!(found))
+            }
             Check::FocusedWidget(expected) => {
                 let focused = targets::presented(input.window.upcast_ref())
                     .into_iter()
