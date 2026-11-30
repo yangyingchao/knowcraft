@@ -255,14 +255,14 @@ enum Cmd {
     },
     /// 全文搜索，返回命中的文档 id 与路径
     #[command(
-        long_about = "全文搜索，返回命中的文档 id 与路径\n\n查询支持 name: 文件名子串、tags: 标签、kind: 文档类型、fts: 全文四类\
+        long_about = "全文搜索，返回命中的文档 id 与路径\n\n查询支持 name: 文件名子串、tags: 标签、kind: 文档类型、fts: 全文、exts: 扩展名五类\
         前缀。未指定来源的词同时匹配文件名、标签与全文，结果按文档去重后汇总；同一个词的多个来源取并集，空格分隔的多个词按 AND \
-        组合。--limit 为总上限，默认 50，0 与 -1 表示全部，上限 10000。\n\n文本模式每行输出“id 路径”，库内尚无已登记文档时报错；\
+        组合。exts: 的值是扩展名，多个用逗号连接（exts:pdf,md），大小写不敏感、前导点可省，彼此取并集。--limit 为总上限，默认 50，0 与 -1 表示全部，上限 10000。\n\n文本模式每行输出“id 路径”，库内尚无已登记文档时报错；\
         --json 输出数组、--jsonl 逐行输出对象，字段均为 id、path、title、snippet、tags、types；types 记录命中来源，取值为 name、\
-        tags、fts，仅 kind: 过滤时为空数组。"
+        tags、fts，仅 kind: 或 exts: 过滤时为空数组。"
     )]
     Search {
-        /// 搜索查询，支持 name:/tags:/kind:/fts: 前缀
+        /// 搜索查询，支持 name:/tags:/kind:/fts:/exts: 前缀
         query: String,
         /// 输出 JSON 数组，供脚本与 Emacs 消费
         #[arg(long, conflicts_with = "jsonl")]

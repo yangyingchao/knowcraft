@@ -3,8 +3,8 @@
 //! 搜索语法解析与来源聚合检索。
 //!
 //! 未指定来源的词同时作用于 `name`、`tags`、`fts` 三个来源并聚合结果；显式
-//! `name:`、`tags:`、`fts:` 只作用于对应来源，`kind:` 仍是全局过滤。同一 token
-//! 内来源取并集，token 之间取交集。语法与范围见
+//! `name:`、`tags:`、`fts:` 只作用于对应来源，`kind:` 与 `exts:` 仍是全局过滤。
+//! 同一 token 内来源取并集，token 之间取交集。语法与范围见
 //! `docs/superpowers/specs/2026-11-10-search-source-aggregation-design.md`。
 
 use std::collections::{HashMap, HashSet};
@@ -55,6 +55,8 @@ pub struct QueryToken {
 pub struct ParsedQuery {
     pub tokens: Vec<QueryToken>,
     pub kinds: Vec<String>,
+    /// `exts:` 的扩展名，已去空白与前导点并统一小写；彼此取并集。
+    pub exts: Vec<String>,
 }
 
 /// HTTP/MCP 边界的请求类型；CLI 与 GUI 可直接传字符串。
@@ -99,6 +101,10 @@ pub fn parse(query: &str) -> ParsedQuery {
                         parsed.kinds.push(value.to_owned());
                         continue;
                     }
+                    "exts" => {
+                        parsed.exts.extend(parse_extensions(value));
+                        continue;
+                    }
                     "tags" => {
                         push_prefixed(&mut parsed, Source::Tags, value, true);
                         continue;
@@ -122,11 +128,12 @@ pub fn parse(query: &str) -> ParsedQuery {
     parsed
 }
 
-/// 来源聚合检索：每个 token 在各来源取并集，token 之间取交集，`kind:` 作为
-/// 全局过滤。候选阶段不按 `limit` 截断，排序后统一截断。
+/// 来源聚合检索：每个 token 在各来源取并集，token 之间取交集，`kind:` 与
+/// `exts:` 作为全局过滤。候选阶段不按 `limit` 截断，排序后统一截断。
 pub fn search(store: &Store, index: &Index, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
     let parsed = parse(query);
-    if limit == 0 || (parsed.tokens.is_empty() && parsed.kinds.is_empty()) {
+    if limit == 0 || (parsed.tokens.is_empty() && parsed.kinds.is_empty() && parsed.exts.is_empty())
+    {
         return Ok(Vec::new());
     }
 
@@ -152,6 +159,14 @@ pub fn search(store: &Store, index: &Index, query: &str, limit: usize) -> Result
     for kind in &parsed.kinds {
         let ids: HashSet<i64> = store
             .document_ids_by_kind(kind, MAX_CANDIDATES)?
+            .into_iter()
+            .collect();
+        intersect(&mut candidates, ids);
+    }
+
+    if !parsed.exts.is_empty() {
+        let ids: HashSet<i64> = store
+            .document_ids_by_extension(&parsed.exts, MAX_CANDIDATES)?
             .into_iter()
             .collect();
         intersect(&mut candidates, ids);
@@ -318,6 +333,15 @@ fn push_prefixed(parsed: &mut ParsedQuery, source: Source, value: &str, wildcard
         phrase: false,
         wildcard_tags,
     });
+}
+
+/// `exts:` 的值按逗号拆开；每项去首尾空白、去前导点、转小写，空项丢弃。
+fn parse_extensions(value: &str) -> Vec<String> {
+    value
+        .split(',')
+        .map(|part| part.trim().trim_start_matches('.').to_lowercase())
+        .filter(|part| !part.is_empty())
+        .collect()
 }
 
 fn dedup_tokens(tokens: &mut Vec<QueryToken>) {

@@ -156,6 +156,38 @@ impl Store {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// 按扩展名取未回收的文档 id，按标题排序；扩展名之间取并集。
+    ///
+    /// 扩展名大小写不敏感、不带前导点。后缀同时看 `original_name` 与 `path`：
+    /// 归档文档在归档目录里按 UUID 命名，真实扩展名只留在 `original_name` 里。
+    pub fn document_ids_by_extension(
+        &self,
+        extensions: &[String],
+        limit: usize,
+    ) -> Result<Vec<i64>> {
+        if extensions.is_empty() {
+            return Ok(Vec::new());
+        }
+        let condition =
+            "(lower(original_name) LIKE ? ESCAPE '\\' OR lower(path) LIKE ? ESCAPE '\\')";
+        let placeholders = vec![condition; extensions.len()].join(" OR ");
+        let sql = format!(
+            "SELECT id FROM documents WHERE ({placeholders}) AND lifecycle <> 'trashed' \
+             ORDER BY title LIMIT ?"
+        );
+        let mut values: Vec<rusqlite::types::Value> = Vec::with_capacity(extensions.len() * 2 + 1);
+        for extension in extensions {
+            let pattern = format!("%.{}", escape_like(&extension.to_lowercase()));
+            values.push(rusqlite::types::Value::Text(pattern.clone()));
+            values.push(rusqlite::types::Value::Text(pattern));
+        }
+        values.push(rusqlite::types::Value::Integer(limit as i64));
+        let conn = self.lock();
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(values), |r| r.get(0))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
     pub fn column_names(&self, table: &str) -> Result<Vec<String>> {
         let conn = self.lock();
         let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;

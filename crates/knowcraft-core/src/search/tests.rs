@@ -341,6 +341,92 @@ fn ids(hits: &[SearchHit]) -> Vec<i64> {
     ids
 }
 
+#[test]
+fn exts_prefix_normalizes_case_dots_and_separators() {
+    let parsed = parse("exts:PDF,.Md,.org");
+    assert_eq!(parsed.exts, vec!["pdf", "md", "org"]);
+    assert!(parsed.tokens.is_empty());
+    assert!(parsed.kinds.is_empty());
+}
+
+#[test]
+fn exts_values_split_on_commas_within_the_token_only() {
+    let parsed = parse("exts:pdf, md");
+    assert_eq!(parsed.exts, vec!["pdf"], "逗号后的空格把 md 推出 exts");
+    assert_eq!(parsed.tokens.len(), 1);
+    assert_eq!(parsed.tokens[0].value, "md");
+}
+
+#[test]
+fn empty_exts_value_stays_a_bare_word() {
+    let parsed = parse("exts: report");
+    assert!(parsed.exts.is_empty());
+    assert_eq!(parsed.tokens[0].value, "exts:");
+}
+
+#[test]
+fn exts_filters_by_extension_and_reads_archived_original_names() {
+    let dir = scratch_dir("exts-filter");
+    let store = Store::open(&dir).expect("store");
+    let mut report = document(&dir, "report.pdf", "pdf", "pending");
+    report.title = "quarterly".into();
+    let mut notes = document(&dir, "notes.md", "md", "pending");
+    // 归档文档在磁盘上按 UUID 命名，扩展名只留在 original_name 里。
+    let archived_dir = dir.join("archived");
+    std::fs::create_dir_all(&archived_dir).expect("archived dir");
+    let archived_path = archived_dir.join("0f1e2d3c-uuid");
+    std::fs::write(&archived_path, b"content").expect("archived fixture");
+    let mut archived = document(&dir, "paper.PDF", "pdf", "archived");
+    archived.path = archived_path.to_string_lossy().into_owned();
+    let trashed = document(&dir, "old.pdf", "pdf", "trashed");
+    let mut ids_by_name = Vec::new();
+    for document in [&mut report, &mut notes, &mut archived] {
+        document.id = store.insert_document(document).expect("insert");
+        ids_by_name.push(document.id);
+    }
+    let trashed_id = store.insert_document(&trashed).expect("insert trashed");
+    let index = Index::open(&dir).expect("index");
+    index
+        .index_documents(&[report, notes, archived])
+        .expect("index documents");
+
+    let mut pdf_ids = vec![ids_by_name[0], ids_by_name[2]];
+    pdf_ids.sort_unstable();
+    assert_eq!(
+        ids(&search(&store, &index, "exts:pdf", 10).expect("search")),
+        pdf_ids
+    );
+    assert_eq!(
+        ids(&search(&store, &index, "exts:md", 10).expect("search")),
+        vec![ids_by_name[1]]
+    );
+    assert_eq!(
+        ids(&search(&store, &index, "exts:pdf,md", 10).expect("search")),
+        {
+            let mut all = pdf_ids.clone();
+            all.push(ids_by_name[1]);
+            all.sort_unstable();
+            all
+        }
+    );
+    assert!(
+        search(&store, &index, "exts:txt", 10)
+            .expect("search")
+            .is_empty()
+    );
+    assert!(
+        !ids(&search(&store, &index, "exts:pdf", 10).expect("search")).contains(&trashed_id),
+        "回收站文档不参与"
+    );
+    assert_eq!(
+        ids(&search(&store, &index, "paper exts:pdf", 10).expect("search")),
+        vec![ids_by_name[2]],
+        "词与 exts 之间取交集"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn scratch_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("knowcraft-search-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
