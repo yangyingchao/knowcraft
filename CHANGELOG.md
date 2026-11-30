@@ -3,13 +3,20 @@
 ## [Unreleased]
 
 ### Added
-- kc search 支持 exts: 前缀按扩展名过滤，多扩展名逗号分隔取并集
-- kc install noctalia 安装 noctalia 用户模板，把 noctalia 调色板渲染成 Knowcraft 主题；
-  noctalia 一并纳入 kc install all、kc uninstall all 与 kc status
 ### Changed
-- 文件信息去掉权限编辑，列表权限列只显示符号串
-- 去掉 Ghostty 的 +new-window 特判与版本探测
 ### Fixed
+
+
+## [v0.5.2] - 2026-11-30
+
+### Added
+- kc search 支持 exts: 前缀按扩展名过滤，多扩展名逗号分隔取并集 (8cb74b64d)
+- kc install noctalia 安装 noctalia 用户模板，把 noctalia 调色板渲染成 Knowcraft 主题；
+  noctalia 一并纳入 kc install all、kc uninstall all 与 kc status (c3fd26406)
+
+### Changed
+- 文件信息去掉权限编辑，列表权限列只显示符号串 (4261d3044)
+- 去掉 Ghostty 的 +new-window 特判与版本探测 (19854e485)
 
 
 ## [v0.5.1] - 2026-11-26
@@ -90,7 +97,8 @@
 - 统一 settings.toml：core 字段留顶层，GUI 偏好移入 [gui] (0c71eaa)
 - 库外文件删除改走系统回收站 (d9718de)
 
-[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.2...HEAD
+[v0.5.2]: https://github.com/yangyingchao/knowcraft/compare/v0.5.1...v0.5.2
 [v0.5.1]: https://github.com/yangyingchao/knowcraft/compare/v0.5.0...v0.5.1
 [v0.5.0]: https://github.com/yangyingchao/knowcraft/compare/v0.4.1...v0.5.0
 [v0.4.1]: https://github.com/yangyingchao/knowcraft/compare/v0.4.0...v0.4.1
