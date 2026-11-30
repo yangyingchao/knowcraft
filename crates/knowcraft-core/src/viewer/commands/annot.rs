@@ -59,10 +59,7 @@ fn meta() -> Meta {
 
 /// Remove the popup `add_annotation` creates for sticky notes, matching poppler's plain text
 /// annotation.
-fn pdf_mut<'a>(
-    session: &'a mut Session,
-    key: &str,
-) -> Result<&'a mut PdfDocument, String> {
+fn pdf_mut<'a>(session: &'a mut Session, key: &str) -> Result<&'a mut PdfDocument, String> {
     session.require_mut(key)?.as_pdf_mut()
 }
 

@@ -55,7 +55,11 @@ impl Capture {
         let cap_dir = self.data_dir.join("captures");
         std::fs::create_dir_all(&cap_dir)?;
         let md_path = cap_dir.join(format!("{}.md", crate::util::safe_file_stem(&title)));
-        let tmp_path = cap_dir.join(format!(".{}.{}.tmp", crate::util::safe_file_stem(&title), std::process::id()));
+        let tmp_path = cap_dir.join(format!(
+            ".{}.{}.tmp",
+            crate::util::safe_file_stem(&title),
+            std::process::id()
+        ));
         std::fs::write(&tmp_path, markdown.as_bytes())?;
         std::fs::rename(&tmp_path, &md_path)?;
 

@@ -15,8 +15,8 @@ pub enum TextTarget {
 
 /// 尾部标点集合：ASCII 的 `.,;:!?)]}'"` 与中文的 `。，、；：！？）】》""`。
 const TRAILING_PUNCTUATION: &[char] = &[
-    '.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"', '。', '，', '、', '；', '：', '！', '？',
-    '）', '】', '》', '“', '”',
+    '.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"', '。', '，', '、', '；', '：', '！',
+    '？', '）', '】', '》', '“', '”',
 ];
 
 /// 识别一段选中文字；没有可识别的目标时返回 [`TextTarget::None`]。
@@ -188,7 +188,10 @@ mod tests {
         assert_eq!(classify("~/x"), TextTarget::None);
         assert_eq!(classify("api/v1/users"), TextTarget::None);
         assert_eq!(classify("hello world"), TextTarget::None);
-        assert_eq!(classify("/tmp/a@b.pdf"), TextTarget::Path(PathBuf::from("/tmp/a@b.pdf")));
+        assert_eq!(
+            classify("/tmp/a@b.pdf"),
+            TextTarget::Path(PathBuf::from("/tmp/a@b.pdf"))
+        );
     }
 
     #[test]

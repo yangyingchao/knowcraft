@@ -30,10 +30,10 @@ mod tags;
 mod text_view;
 #[cfg(test)]
 use code_copy::code_block_copy_text;
-use highlight::update_all_bound_selection;
 #[cfg(test)]
 use highlight::local_selection;
 use highlight::selection_text;
+use highlight::update_all_bound_selection;
 use hit_test::point_at;
 #[cfg(test)]
 use hit_test::{link_point_at, matching_link};
@@ -510,9 +510,7 @@ impl VirtualPreviewState {
 
     /// 识别当前选区；没有选区或识别不出时是 `TextTarget::None`。
     fn text_target(&self) -> TextTarget {
-        selection_text(self).map_or(TextTarget::None, |text| {
-            core_text_action::classify(&text)
-        })
+        selection_text(self).map_or(TextTarget::None, |text| core_text_action::classify(&text))
     }
 
     /// 识别结果对应的智能动作，顺序与动作表一致。

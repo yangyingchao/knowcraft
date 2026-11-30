@@ -119,11 +119,7 @@ impl ViewState {
         if sources.is_empty() {
             return;
         }
-        if move_sources
-            && sources
-                .iter()
-                .any(|source| !can_remove_location(source))
-        {
+        if move_sources && sources.iter().any(|source| !can_remove_location(source)) {
             return;
         }
         let base = self

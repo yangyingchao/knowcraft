@@ -106,7 +106,11 @@ pub(in crate::ui) fn actions_for(target: &TextTarget, env: TextActionEnv) -> Vec
 }
 
 /// 除识别结果之外的可用性：路径存在性与库内判定在这里补齐。
-pub(in crate::ui) fn action_env(target: &TextTarget, capture: bool, browser: bool) -> TextActionEnv {
+pub(in crate::ui) fn action_env(
+    target: &TextTarget,
+    capture: bool,
+    browser: bool,
+) -> TextActionEnv {
     let path = match target {
         TextTarget::Path(path) => Some(path.as_path()),
         _ => None,
@@ -121,8 +125,7 @@ pub(in crate::ui) fn action_env(target: &TextTarget, capture: bool, browser: boo
 
 /// 路径是否落在知识库数据根目录内。
 pub(super) fn is_in_library(path: &Path) -> bool {
-    crate::knowledge::data_dir_path()
-        .is_some_and(|data_dir| text_action::is_inside(data_dir, path))
+    crate::knowledge::data_dir_path().is_some_and(|data_dir| text_action::is_inside(data_dir, path))
 }
 
 /// 工具条与右键菜单的弹出条件：能标注，或识别出了目标。
@@ -131,10 +134,7 @@ pub(in crate::ui) fn shows_for(annotate: bool, target: &TextTarget) -> bool {
 }
 
 /// 由预览面状态取动作可用性；预览面缺席时按不可用处理。
-pub(in crate::ui) fn env_for(
-    preview: Option<&PreviewState>,
-    target: &TextTarget,
-) -> TextActionEnv {
+pub(in crate::ui) fn env_for(preview: Option<&PreviewState>, target: &TextTarget) -> TextActionEnv {
     let capture = preview.is_some_and(|state| state.capture().is_some());
     let browser = preview.is_some_and(|state| state.browser_view().is_some());
     action_env(target, capture, browser)

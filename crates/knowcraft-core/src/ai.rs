@@ -15,7 +15,7 @@ use crate::{
     error::{Error, Result},
     extract::extract_text,
     model::Document,
-    store::{Store, now},
+    store::{now, Store},
     util::{collapse_whitespace, safe_file_stem},
     write_lock::WriteLock,
 };
@@ -185,7 +185,10 @@ impl Summarizer {
 }
 
 fn note_markdown(title: &str, source: &str, summary: &str) -> String {
-    format!("# {title} 摘要\n\n{summary}\n\n---\n来源：`{source}`\n生成时间：{}\n", now())
+    format!(
+        "# {title} 摘要\n\n{summary}\n\n---\n来源：`{source}`\n生成时间：{}\n",
+        now()
+    )
 }
 
 /// 不覆盖已有笔记：同名文件按 `-2`、`-3` 递增。
@@ -876,11 +879,7 @@ mod tests {
     }
 
     /// A registered document inside the temporary knowledge base.
-    fn registered(
-        root: &Path,
-        name: &str,
-        title: &str,
-    ) -> (Summarizer, PathBuf, Store, i64) {
+    fn registered(root: &Path, name: &str, title: &str) -> (Summarizer, PathBuf, Store, i64) {
         let path = root.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "sample text").unwrap();
@@ -921,13 +920,23 @@ mod tests {
         let note = summarizer.export_note(&path, "  这是摘要  ").unwrap();
 
         assert_eq!(note.title, "季度 报告 摘要");
-        assert_eq!(note.path, root.path().join("notes/季度 报告 摘要.md").to_string_lossy());
+        assert_eq!(
+            note.path,
+            root.path()
+                .join("notes/季度 报告 摘要.md")
+                .to_string_lossy()
+        );
         assert_eq!(note.doc_type, "md");
         assert_eq!(note.storage, "linked");
         assert_eq!(note.lifecycle, "pending");
-        assert_eq!(store.find_by_path(&note.path).unwrap().map(|doc| doc.id), Some(note.id));
+        assert_eq!(
+            store.find_by_path(&note.path).unwrap().map(|doc| doc.id),
+            Some(note.id)
+        );
         let body = fs::read_to_string(&note.path).unwrap();
-        assert!(body.starts_with("# 季度 报告 摘要\n\n这是摘要\n\n---\n来源：`inbox/report.txt`\n生成时间："));
+        assert!(body.starts_with(
+            "# 季度 报告 摘要\n\n这是摘要\n\n---\n来源：`inbox/report.txt`\n生成时间："
+        ));
         assert_eq!(note.size, body.len() as i64);
     }
 
@@ -939,8 +948,14 @@ mod tests {
         let first = summarizer.export_note(&path, "第一次").unwrap();
         let second = summarizer.export_note(&path, "第二次").unwrap();
 
-        assert_eq!(first.path, root.path().join("notes/report 摘要.md").to_string_lossy());
-        assert_eq!(second.path, root.path().join("notes/report 摘要-2.md").to_string_lossy());
+        assert_eq!(
+            first.path,
+            root.path().join("notes/report 摘要.md").to_string_lossy()
+        );
+        assert_eq!(
+            second.path,
+            root.path().join("notes/report 摘要-2.md").to_string_lossy()
+        );
         assert!(fs::read_to_string(&first.path).unwrap().contains("第一次"));
         assert!(fs::read_to_string(&second.path).unwrap().contains("第二次"));
     }
@@ -953,10 +968,7 @@ mod tests {
         fs::write(&unknown, "not registered").unwrap();
         assert!(summarizer.export_note(&unknown, "摘要").is_err());
         assert!(summarizer.export_note(&path, "   ").is_err());
-        summarizer
-            .store
-            .set_lifecycle(id, "trashed")
-            .unwrap();
+        summarizer.store.set_lifecycle(id, "trashed").unwrap();
         assert!(summarizer.export_note(&path, "摘要").is_err());
         assert!(!root.path().join("notes").exists());
     }

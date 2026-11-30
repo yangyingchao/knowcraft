@@ -12,7 +12,7 @@ use paged::{PagedHooks, PagedViewer};
 use toolbar::PdfToolbarAction;
 
 use crate::ui::annotation::ToolbarCapabilities;
-use knowcraft_core::text_action::{classify, TextTarget};
+use knowcraft_core::text_action::{TextTarget, classify};
 
 use super::text_actions::{self, TextAction};
 
@@ -289,12 +289,7 @@ impl PdfSession {
         let area = viewer.page_area(page)?;
         let layer = viewer.layer(page)?;
         let rect =
-            selection_rect(&layer, &area, start, end).unwrap_or((
-                fallback.0,
-                fallback.1,
-                1.0,
-                1.0,
-            ));
+            selection_rect(&layer, &area, start, end).unwrap_or((fallback.0, fallback.1, 1.0, 1.0));
         Some((area, rect))
     }
 

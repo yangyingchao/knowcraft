@@ -226,7 +226,9 @@ fn batch_request(value: &str) -> Result<(DocumentFormat, i32, u32, PdfRenderSize
     Ok((format, page, count, size))
 }
 
-pub(super) fn split_request(value: &str) -> Result<(DocumentFormat, i32, u32, PdfRenderSize), String> {
+pub(super) fn split_request(
+    value: &str,
+) -> Result<(DocumentFormat, i32, u32, PdfRenderSize), String> {
     let mut parts = value.split(':');
     let format = parts
         .next()

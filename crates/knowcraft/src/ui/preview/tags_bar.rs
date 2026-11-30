@@ -225,7 +225,12 @@ pub(super) fn show_add_tag_modal(parent: &gtk::Widget, path: PathBuf, on_added: 
     let chips_for_split = chips_box.clone();
     let names_for_split = Rc::clone(&names);
     entry.connect_changed(move |entry| {
-        if !entry.text().chars().next_back().is_some_and(is_tag_separator) {
+        if !entry
+            .text()
+            .chars()
+            .next_back()
+            .is_some_and(is_tag_separator)
+        {
             return;
         }
         for name in split_tag_input(&entry.text()) {
@@ -439,7 +444,10 @@ mod tests {
             split_tag_input("设计，文档;备忘，计划"),
             vec!["设计", "文档", "备忘", "计划"]
         );
-        assert_eq!(split_tag_input("设计,文档；备忘"), vec!["设计", "文档", "备忘"]);
+        assert_eq!(
+            split_tag_input("设计,文档；备忘"),
+            vec!["设计", "文档", "备忘"]
+        );
         assert_eq!(split_tag_input("设计，,"), vec!["设计"]);
         // 全角空格（U+3000）也是分隔符。
         assert_eq!(split_tag_input("设计　文档"), vec!["设计", "文档"]);
@@ -447,26 +455,29 @@ mod tests {
 
     #[test]
     fn append_tag_chip_dedups_and_removes() {
-        gtk_test("ui::preview::tags_bar::tests::append_tag_chip_dedups_and_removes", || {
-            let chips = gtk::FlowBox::new();
-            let names: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
-            append_tag_chip(&chips, &names, "alpha");
-            append_tag_chip(&chips, &names, "alpha");
-            append_tag_chip(&chips, &names, "beta");
-            assert_eq!(*names.borrow(), vec!["alpha".to_owned(), "beta".to_owned()]);
+        gtk_test(
+            "ui::preview::tags_bar::tests::append_tag_chip_dedups_and_removes",
+            || {
+                let chips = gtk::FlowBox::new();
+                let names: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
+                append_tag_chip(&chips, &names, "alpha");
+                append_tag_chip(&chips, &names, "alpha");
+                append_tag_chip(&chips, &names, "beta");
+                assert_eq!(*names.borrow(), vec!["alpha".to_owned(), "beta".to_owned()]);
 
-            let chip_widget = chips.child_at_index(0).expect("first chip exists");
-            // FlowBox 会把 child 包进 FlowBoxChild，先解包拿到 chip Box 本体。
-            let chip_box = chip_widget
-                .first_child()
-                .expect("flowbox child wraps the chip box");
-            let remove = chip_box
-                .last_child()
-                .and_downcast::<gtk::Button>()
-                .expect("chip ends with its remove button");
-            remove.emit_clicked();
-            assert_eq!(*names.borrow(), vec!["beta".to_owned()]);
-        });
+                let chip_widget = chips.child_at_index(0).expect("first chip exists");
+                // FlowBox 会把 child 包进 FlowBoxChild，先解包拿到 chip Box 本体。
+                let chip_box = chip_widget
+                    .first_child()
+                    .expect("flowbox child wraps the chip box");
+                let remove = chip_box
+                    .last_child()
+                    .and_downcast::<gtk::Button>()
+                    .expect("chip ends with its remove button");
+                remove.emit_clicked();
+                assert_eq!(*names.borrow(), vec!["beta".to_owned()]);
+            },
+        );
     }
 
     #[test]

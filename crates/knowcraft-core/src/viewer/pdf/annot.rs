@@ -109,7 +109,11 @@ pub fn real(doc: &PdfDocument, dict: &pdfcraft_cos::Dict, key: &[u8]) -> Option<
     number(&o)
 }
 
-pub fn name<'a>(_doc: &'a PdfDocument, dict: &'a pdfcraft_cos::Dict, key: &[u8]) -> Option<&'a [u8]> {
+pub fn name<'a>(
+    _doc: &'a PdfDocument,
+    dict: &'a pdfcraft_cos::Dict,
+    key: &[u8],
+) -> Option<&'a [u8]> {
     // `resolve` may return a fresh Arc, so names are looked up without crossing a reference.
     match dict.get(key)? {
         Object::Name(n) => Some(n.as_slice()),

@@ -322,7 +322,10 @@ fn delete_all_handles_multiple_paths_and_permanent_mode() {
 
     let removed = fixture.path("library/removed.md");
     write_file(&removed, "remove permanently");
-    let report = fixture.ops.delete_all(std::slice::from_ref(&removed), true).unwrap();
+    let report = fixture
+        .ops
+        .delete_all(std::slice::from_ref(&removed), true)
+        .unwrap();
     assert_eq!(report.removed.len(), 1);
     assert!(matches!(
         report.removed[0].outcome,
@@ -837,7 +840,11 @@ fn import_all_rejects_library_sources_and_invalid_destinations() {
 
     let report = fixture
         .ops
-        .import_all(std::slice::from_ref(&inside), &fixture.path("library"), false)
+        .import_all(
+            std::slice::from_ref(&inside),
+            &fixture.path("library"),
+            false,
+        )
         .unwrap();
     assert!(report.entries.is_empty());
     assert_eq!(report.failed.len(), 1);
@@ -878,7 +885,11 @@ fn import_all_reports_structural_conflicts_per_source() {
 
     let report = fixture
         .ops
-        .import_all(std::slice::from_ref(&folder), &fixture.path("library"), false)
+        .import_all(
+            std::slice::from_ref(&folder),
+            &fixture.path("library"),
+            false,
+        )
         .unwrap();
     assert!(report.entries.is_empty());
     assert_eq!(report.failed.len(), 1);
@@ -1025,7 +1036,10 @@ fn register_all_expands_directories_and_skips_hidden_entries() {
     let link = root.join("link.org");
     std::os::unix::fs::symlink(&outside_file, &link).unwrap();
 
-    let report = fixture.ops.register_all(std::slice::from_ref(&root)).unwrap();
+    let report = fixture
+        .ops
+        .register_all(std::slice::from_ref(&root))
+        .unwrap();
     assert_eq!(report.registered.len(), 2, "只登记可见普通文件");
     assert!(report.failed.is_empty());
     assert!(report

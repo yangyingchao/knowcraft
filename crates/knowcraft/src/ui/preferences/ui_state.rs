@@ -18,7 +18,7 @@ use crate::storage::{atomic_write, file_stamp, state_directory, writer};
 
 use super::{
     ListColumnId, ListColumns, default_full_volume, default_list_column_order, normalized_volume,
-    sanitize_list_hidden_columns, sanitize_list_column_order,
+    sanitize_list_column_order, sanitize_list_hidden_columns,
 };
 
 const FILE_NAME: &str = "state.toml";
@@ -110,9 +110,8 @@ pub(in crate::ui) fn browser_list_columns() -> Option<ListColumns> {
 
 pub(in crate::ui) fn set_browser_list_columns(columns: Option<ListColumns>) {
     let columns = columns.filter(ListColumns::is_valid);
-    let changed = update(|state| {
-        std::mem::replace(&mut state.browser_list_columns, columns) != columns
-    });
+    let changed =
+        update(|state| std::mem::replace(&mut state.browser_list_columns, columns) != columns);
     if changed {
         save_key("browser_list_columns");
     }
@@ -281,7 +280,11 @@ pub(in crate::ui) fn set_preview_muted(muted: bool) {
 }
 
 pub(in crate::ui) fn preview_volume() -> f64 {
-    normalized_volume(load_once().preview_volume.unwrap_or_else(default_full_volume))
+    normalized_volume(
+        load_once()
+            .preview_volume
+            .unwrap_or_else(default_full_volume),
+    )
 }
 
 pub(in crate::ui) fn set_preview_volume(volume: f64) {
@@ -379,9 +382,18 @@ fn read_state() -> StoredState {
     for (stored, key) in [
         (&mut state.sidebar_expanded, "sidebar_expanded"),
         (&mut state.sidebar_compact, "sidebar_compact"),
-        (&mut state.sidebar_pinned_collapsed, "sidebar_pinned_collapsed"),
-        (&mut state.sidebar_devices_collapsed, "sidebar_devices_collapsed"),
-        (&mut state.sidebar_places_collapsed, "sidebar_places_collapsed"),
+        (
+            &mut state.sidebar_pinned_collapsed,
+            "sidebar_pinned_collapsed",
+        ),
+        (
+            &mut state.sidebar_devices_collapsed,
+            "sidebar_devices_collapsed",
+        ),
+        (
+            &mut state.sidebar_places_collapsed,
+            "sidebar_places_collapsed",
+        ),
         (
             &mut state.sidebar_knowcraft_collapsed,
             "sidebar_knowcraft_collapsed",

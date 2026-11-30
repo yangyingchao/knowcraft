@@ -21,8 +21,7 @@ use crate::{
         keys::{Binding, Map, bindings},
         preferences::fixtures::{
             non_default_preferences, read_saved_preferences, saved_gui_table,
-            seed_omarchy_colors_for_test, seed_omarchy_for_test,
-            seed_saved_preferences_for_test,
+            seed_omarchy_colors_for_test, seed_omarchy_for_test, seed_saved_preferences_for_test,
         },
         theme::ThemeManager,
     },

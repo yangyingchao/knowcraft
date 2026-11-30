@@ -209,7 +209,10 @@ const KEYLESS: &[(&str, &str)] = &[
         "Show all file-view shortcuts",
     ),
     ("Show sidebar (%{keys})", "Show sidebar"),
-    ("Toggle related documents (%{keys})", "Toggle related documents"),
+    (
+        "Toggle related documents (%{keys})",
+        "Toggle related documents",
+    ),
     ("Toggle sidebar (%{keys})", "Toggle sidebar"),
     ("%{keys} Shortcuts", "Shortcuts"),
     ("%{keys}  navigate", ""),

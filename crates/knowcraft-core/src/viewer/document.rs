@@ -756,15 +756,9 @@ impl Document {
         background: [u16; 3],
     ) -> Result<RgbImage, String> {
         match self {
-            Document::Pdf(doc) => {
-                doc.render_image(page, width, usecolors, foreground, background)
-            }
-            Document::Word(doc) => {
-                doc.render_image(page, width, usecolors, foreground, background)
-            }
-            Document::Pptx(doc) => {
-                doc.render_image(page, width, usecolors, foreground, background)
-            }
+            Document::Pdf(doc) => doc.render_image(page, width, usecolors, foreground, background),
+            Document::Word(doc) => doc.render_image(page, width, usecolors, foreground, background),
+            Document::Pptx(doc) => doc.render_image(page, width, usecolors, foreground, background),
         }
     }
 

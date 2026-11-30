@@ -347,7 +347,13 @@ fn chooser_title(title: &str, kind: &ChooserKind, save: bool) -> String {
     }
     let key = if save {
         "Save File"
-    } else if matches!(kind, ChooserKind::Open { directory: true, .. }) {
+    } else if matches!(
+        kind,
+        ChooserKind::Open {
+            directory: true,
+            ..
+        }
+    ) {
         "Open folder"
     } else {
         "Choose a file"

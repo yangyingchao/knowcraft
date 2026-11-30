@@ -607,10 +607,8 @@ impl ActionMenuSection {
             ));
         }
         if all_inside_data_dir && !in_trash {
-            let sources: Vec<crate::model::Location> = entries
-                .iter()
-                .map(|entry| entry.location.clone())
-                .collect();
+            let sources: Vec<crate::model::Location> =
+                entries.iter().map(|entry| entry.location.clone()).collect();
             items.push(self.kc_action_item(
                 state,
                 "kc-export",

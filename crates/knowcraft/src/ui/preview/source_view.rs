@@ -3,14 +3,14 @@
 use super::*;
 
 use crate::ui::annotation::{
-    self, AnnotationController, AnnotationMenuCallbacks, AnnotationToolbar, AnnotationToolbarAction,
-    ToolbarCapabilities,
+    self, AnnotationController, AnnotationMenuCallbacks, AnnotationToolbar,
+    AnnotationToolbarAction, ToolbarCapabilities,
 };
 use crate::ui::document_view::DocumentTextView;
 use crate::ui::keys::{self as key_events, bindings::ESCAPE};
 use crate::ui::virtual_preview::{SelectionSpace, VirtualPreviewState, notice_container};
+use knowcraft_core::text_action::{TextTarget, classify};
 use std::rc::Weak;
-use knowcraft_core::text_action::{classify, TextTarget};
 
 use super::text_actions::{self, TextAction};
 
@@ -244,13 +244,12 @@ impl PlainPreviewState {
         let capabilities = ToolbarCapabilities {
             annotate: self.controller.document_id().is_some(),
         };
-        self.toolbar
-            .replace(Some(Rc::new(AnnotationToolbar::new(
-                capabilities,
-                on_action,
-                on_copy,
-                on_text_action,
-            ))));
+        self.toolbar.replace(Some(Rc::new(AnnotationToolbar::new(
+            capabilities,
+            on_action,
+            on_copy,
+            on_text_action,
+        ))));
 
         let weak = Rc::downgrade(self);
         let buffer = self.view.buffer();
@@ -399,7 +398,8 @@ impl PlainPreviewState {
             return;
         };
         let state = self.preview.borrow().as_ref().and_then(Weak::upgrade);
-        let ctx = text_actions::context_for(state.as_deref(), self.view.clone().upcast(), selection);
+        let ctx =
+            text_actions::context_for(state.as_deref(), self.view.clone().upcast(), selection);
         let target = classify(&ctx.selection);
         text_actions::run(action, &target, &ctx);
     }

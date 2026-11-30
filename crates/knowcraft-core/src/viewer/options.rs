@@ -2,8 +2,7 @@
 
 use crate::viewer::protocol::encode::escape;
 
-#[derive(Clone, Debug)]
-#[derive(Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Options {
     pub usecolors: i64,
     pub printed: bool,
@@ -11,7 +10,6 @@ pub struct Options {
     pub foreground: [u16; 3],
     pub background: [u16; 3],
 }
-
 
 pub const NAMES: [&str; 4] = [
     ":render/usecolors",

@@ -266,7 +266,8 @@ fn symlinked_settings_save_through_to_the_target() {
                 fs::read_link(settings_path()).expect("settings link"),
                 target
             );
-            let saved = read_saved_preferences(&fs::read_to_string(&target).expect("dotfiles settings"));
+            let saved =
+                read_saved_preferences(&fs::read_to_string(&target).expect("dotfiles settings"));
             assert!(!saved.folder_peeking);
             drop(manager);
             crate::storage::writer::settle();

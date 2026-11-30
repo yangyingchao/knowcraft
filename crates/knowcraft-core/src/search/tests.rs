@@ -409,11 +409,9 @@ fn exts_filters_by_extension_and_reads_archived_original_names() {
             all
         }
     );
-    assert!(
-        search(&store, &index, "exts:txt", 10)
-            .expect("search")
-            .is_empty()
-    );
+    assert!(search(&store, &index, "exts:txt", 10)
+        .expect("search")
+        .is_empty());
     assert!(
         !ids(&search(&store, &index, "exts:pdf", 10).expect("search")).contains(&trashed_id),
         "回收站文档不参与"

@@ -294,10 +294,7 @@ impl PreviewProvider for LocalPreviewProvider {
         };
         if !matches!(
             format,
-            DocumentFormat::Docx
-                | DocumentFormat::Doc
-                | DocumentFormat::Pptx
-                | DocumentFormat::Ppt
+            DocumentFormat::Docx | DocumentFormat::Doc | DocumentFormat::Pptx | DocumentFormat::Ppt
         ) {
             return;
         }

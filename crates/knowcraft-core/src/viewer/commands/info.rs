@@ -199,11 +199,7 @@ fn word_text(chars: &[CharBox]) -> String {
     text
 }
 
-fn word_selection_rects(
-    chars: &[CharBox],
-    width: f64,
-    height: f64,
-) -> Vec<[f64; 4]> {
+fn word_selection_rects(chars: &[CharBox], width: f64, height: f64) -> Vec<[f64; 4]> {
     let mut rows: Vec<(u32, f32, f32, f32, f32)> = Vec::new();
     for c in chars {
         match rows.last_mut() {
@@ -369,8 +365,7 @@ pub fn charlayout(session: &mut Session, args: &[ArgValue], out: &mut Response) 
             }
         }
         Document::Word(doc) => {
-            let full_page =
-                rx1 <= 0.0 && ry1 <= 0.0 && rx2 >= width && ry2 >= height;
+            let full_page = rx1 <= 0.0 && ry1 <= 0.0 && rx2 >= width && ry2 >= height;
             for c in doc.layout_chars(pn as usize - 1) {
                 let r = c.rect;
                 let hit = if c.ch == '\n' {

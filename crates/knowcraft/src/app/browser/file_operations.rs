@@ -7,9 +7,9 @@ use crate::{
     services::{
         ArchiveFormat, CompressRequest, CreateDirectoryRequest, CreateFileRequest, DeleteRequest,
         ExtractRequest, MoveRecord, NewEntryMode, OperationEvent, OperationProvider,
-        OperationRequestId, PasteItem, PasteRequest, PlaceEntryRequest, RenameRecord, RenameRequest,
-        RestoreRequest, RestoreSource, RestoreTrashItem, TransferConflict, TransferReport,
-        TypedPath, validate_basename,
+        OperationRequestId, PasteItem, PasteRequest, PlaceEntryRequest, RenameRecord,
+        RenameRequest, RestoreRequest, RestoreSource, RestoreTrashItem, TransferConflict,
+        TransferReport, TypedPath, validate_basename,
     },
 };
 

@@ -79,15 +79,17 @@ pub fn safe_file_stem(title: &str) -> String {
 mod tests {
     use super::*;
 
-    fn local_datetime(
-        year: i32,
-        month: i32,
-        day: i32,
-        hour: i32,
-        minute: i32,
-    ) -> glib::DateTime {
-        glib::DateTime::new(&glib::TimeZone::local(), year, month, day, hour, minute, 0.0)
-            .expect("valid local datetime")
+    fn local_datetime(year: i32, month: i32, day: i32, hour: i32, minute: i32) -> glib::DateTime {
+        glib::DateTime::new(
+            &glib::TimeZone::local(),
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            0.0,
+        )
+        .expect("valid local datetime")
     }
 
     #[test]

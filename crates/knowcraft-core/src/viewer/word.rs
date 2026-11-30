@@ -2,10 +2,8 @@
 //! rasterised by WordCraft.
 
 use wordcraft_doc::Document as WDocument;
-use wordcraft_layout::{
-    DocLayout, LayoutCache, LayoutOptions, Page, Placed, ViewMode, layout,
-};
-use wordcraft_render::{RenderOptions, render_page};
+use wordcraft_layout::{layout, DocLayout, LayoutCache, LayoutOptions, Page, Placed, ViewMode};
+use wordcraft_render::{render_page, RenderOptions};
 
 use crate::viewer::image::RgbImage;
 use crate::viewer::options::Options;
@@ -46,7 +44,10 @@ fn is_cfb(bytes: &[u8]) -> bool {
 
 fn is_xml(bytes: &[u8]) -> bool {
     let head: Vec<u8> = bytes.iter().copied().take(64).collect();
-    let head: Vec<u8> = head.into_iter().skip_while(u8::is_ascii_whitespace).collect();
+    let head: Vec<u8> = head
+        .into_iter()
+        .skip_while(u8::is_ascii_whitespace)
+        .collect();
     head.starts_with(b"<?xml") || head.starts_with(b"<")
 }
 
@@ -114,8 +115,7 @@ impl WordDocument {
     }
 
     pub fn page_size(&self, page1: i64) -> Option<(f64, f64)> {
-        self.page(page1)
-            .map(|p| (f64::from(p.w), f64::from(p.h)))
+        self.page(page1).map(|p| (f64::from(p.w), f64::from(p.h)))
     }
 
     /// Render one page (0-based) as an opaque RGB raster, reusing the last identical render.
@@ -261,8 +261,7 @@ impl WordDocument {
             core.keywords.clone(),
             "WordCraft".to_string(),
             "WordCraft".to_string(),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                .to_string(),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document".to_string(),
             core.created.clone(),
             core.modified.clone(),
         ]

@@ -5,7 +5,7 @@
 //! `width / slide width` — the same convention as the PDF and Word backends.
 
 use deckcraft_model::{Presentation, Slide};
-use deckcraft_render::{RenderOpts, render_slide};
+use deckcraft_render::{render_slide, RenderOpts};
 
 use crate::viewer::image::RgbImage;
 use crate::viewer::options::Options;
@@ -197,9 +197,9 @@ impl PptxDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deckcraft_model::Size;
     use deckcraft_model::defaults::blank_presentation;
     use deckcraft_model::theme::Theme;
+    use deckcraft_model::Size;
 
     /// A one-slide deck at 960×540, the default 16:9 slide size.
     fn deck() -> PptxDocument {
@@ -209,11 +209,9 @@ mod tests {
 
     #[test]
     fn detect_leaves_other_bytes_to_the_word_backend() {
-        assert!(
-            PptxDocument::detect("notes.txt", b"plain text")
-                .expect("no error")
-                .is_none()
-        );
+        assert!(PptxDocument::detect("notes.txt", b"plain text")
+            .expect("no error")
+            .is_none());
     }
 
     #[test]

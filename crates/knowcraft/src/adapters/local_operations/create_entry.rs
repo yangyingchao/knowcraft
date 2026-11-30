@@ -125,7 +125,9 @@ pub(super) fn start(
                 }
                 // Retry only a collision from atomic creation, never a preflight exists() check.
                 Err(error)
-                    if unique_name && name_taken(&error, is_directory) && suffix < attempt_limit =>
+                    if unique_name
+                        && name_taken(&error, is_directory)
+                        && suffix < attempt_limit =>
                 {
                     if suffix == 0 {
                         limit = folder_name_limit(&directory).await;

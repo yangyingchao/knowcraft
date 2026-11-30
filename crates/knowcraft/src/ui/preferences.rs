@@ -65,17 +65,14 @@ pub(crate) use folder_view_settings::flush_pending_folder_views;
 use keymap::KeymapOverrides;
 pub use list_columns::{ListColumnId, ListColumns, default_list_column_order};
 pub(crate) use list_columns::{sanitize_list_column_order, sanitize_list_hidden_columns};
+pub(in crate::ui) use persistence::GUI_SECTION;
 #[cfg(test)]
 use persistence::read_preferences;
 #[cfg(test)]
 use persistence::{RETIRED_SETTINGS, salvage_preferences};
-pub(in crate::ui) use persistence::GUI_SECTION;
 use persistence::{
     SettingKey, parse_preferences, read_loaded_preferences, read_state_file, record_changes,
     settings_path,
-};
-pub(in crate::ui) use ui_state::{
-    preview_related_documents, preview_width, set_preview_related_documents, set_preview_width,
 };
 pub(in crate::ui) use stored::{SEARCH_ENTRY_LIMIT_CHOICES, SEARCH_TIME_LIMIT_CHOICES};
 use stored::{
@@ -83,6 +80,9 @@ use stored::{
     normalized_volume, sort_preferences, store_density, store_sort, stored_density,
 };
 pub use text_size::TextSize;
+pub(in crate::ui) use ui_state::{
+    preview_related_documents, preview_width, set_preview_related_documents, set_preview_width,
+};
 
 thread_local! {
     static SHARED_MANAGER: RefCell<std::rc::Weak<PreferenceManager>> = const { RefCell::new(std::rc::Weak::new()) };

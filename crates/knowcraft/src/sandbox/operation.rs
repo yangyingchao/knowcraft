@@ -140,7 +140,12 @@ impl DocumentFormat {
         let legacy = Path::new(name)
             .extension()
             .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| matches!(extension.to_ascii_lowercase().as_str(), "ppt" | "pot" | "pps"));
+            .is_some_and(|extension| {
+                matches!(
+                    extension.to_ascii_lowercase().as_str(),
+                    "ppt" | "pot" | "pps"
+                )
+            });
         if legacy { Self::Ppt } else { Self::Pptx }
     }
 

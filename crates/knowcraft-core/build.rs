@@ -49,7 +49,10 @@ fn build_synctex() {
         .define("SYNCTEX_NO_DEPRECATED", None);
     build.compile("synctex");
     println!("cargo:rustc-link-lib=z");
-    println!("cargo:rerun-if-changed={}", src.join("synctex_parser.c").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        src.join("synctex_parser.c").display()
+    );
     println!(
         "cargo:rerun-if-changed={}",
         src.join("synctex_parser_utils.c").display()
