@@ -3,10 +3,15 @@
 ## [Unreleased]
 
 ### Added
-- 新增索引排除项：settings.toml 顶层的 index_exclusions 与内置工具缓存清单决定哪些路径不入知识库、
-  不进索引；GUI 设置页在全局搜索排除项下方提供编辑入口，kc cleanup 清理排除路径的存量记录
 ### Changed
 ### Fixed
+
+
+## [v0.5.3] - 2026-12-01
+
+### Added
+- 新增索引排除项：settings.toml 顶层的 index_exclusions 与内置工具缓存清单决定哪些路径不入知识库、
+  不进索引；GUI 设置页在全局搜索排除项下方提供编辑入口，kc cleanup 清理排除路径的存量记录 (bee552157)
 
 
 ## [v0.5.2] - 2026-11-30
@@ -99,7 +104,8 @@
 - 统一 settings.toml：core 字段留顶层，GUI 偏好移入 [gui] (0c71eaa)
 - 库外文件删除改走系统回收站 (d9718de)
 
-[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.3...HEAD
+[v0.5.3]: https://github.com/yangyingchao/knowcraft/compare/v0.5.2...v0.5.3
 [v0.5.2]: https://github.com/yangyingchao/knowcraft/compare/v0.5.1...v0.5.2
 [v0.5.1]: https://github.com/yangyingchao/knowcraft/compare/v0.5.0...v0.5.1
 [v0.5.0]: https://github.com/yangyingchao/knowcraft/compare/v0.4.1...v0.5.0
