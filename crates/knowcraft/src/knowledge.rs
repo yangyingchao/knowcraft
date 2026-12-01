@@ -529,7 +529,8 @@ impl Knowledge {
         on_progress: impl FnMut(&knowcraft_core::cleanup::CleanupProgress),
     ) -> Result<knowcraft_core::cleanup::CleanupReport, String> {
         let _guard = index_guard();
-        knowcraft_core::cleanup::cleanup_documents(&self.store, &self.index, on_progress)
+        let exclusions = knowcraft_core::exclusions::IndexExclusions::current(&self.data_dir);
+        knowcraft_core::cleanup::cleanup_documents(&self.store, &self.index, &exclusions, on_progress)
             .map_err(|error| error.to_string())
     }
 

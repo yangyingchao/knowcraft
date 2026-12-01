@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use knowcraft_core::exclusions::IndexExclusions;
 use knowcraft_core::fileops::{DeleteOutcome, FileOps, Imported, Touched};
 use knowcraft_core::index::Index;
 use knowcraft_core::model::Document;
@@ -33,6 +34,14 @@ impl Fixture {
 
     fn path(&self, name: &str) -> PathBuf {
         self.dir.join(name)
+    }
+
+    /// 写入排除项并注入文件操作：夹具用真实设置文件，避免依赖进程环境。
+    fn set_exclusions(&mut self, entries: &[&str]) {
+        self.ops.set_exclusions(Arc::new(IndexExclusions::from_settings(
+            &write_settings(&self.dir, entries),
+            &self.dir,
+        )));
     }
 }
 
@@ -1168,4 +1177,99 @@ fn owns_path_follows_a_symlinked_data_dir() {
         "经符号链接进入知识库的路径仍归属知识库"
     );
     let _ = std::fs::remove_file(&alias);
+}
+
+fn write_settings(dir: &Path, entries: &[&str]) -> PathBuf {
+    let settings = dir.join("settings.toml");
+    let list = entries
+        .iter()
+        .map(|entry| format!("\"{entry}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    std::fs::write(&settings, format!("index_exclusions = [{list}]\n")).unwrap();
+    settings
+}
+
+#[test]
+fn excluded_paths_are_not_registered() {
+    let mut fixture = Fixture::new("excluded-register");
+    fixture.set_exclusions(&["**/drafts/"]);
+    let path = fixture.path("library/drafts/a.md");
+    write_file(&path, "draft body");
+
+    assert!(fixture.ops.record_create(&path).unwrap().is_none());
+    assert!(doc_at(&fixture, &path).is_none());
+}
+
+#[test]
+fn hidden_paths_are_not_registered() {
+    let fixture = Fixture::new("hidden-register");
+    let path = fixture.path("library/repo/.gitignore");
+    write_file(&path, "target/\n");
+
+    assert!(fixture.ops.record_create(&path).unwrap().is_none());
+    assert!(doc_at(&fixture, &path).is_none());
+}
+
+#[test]
+fn existing_records_under_excluded_paths_are_purged() {
+    let mut fixture = Fixture::new("excluded-purge");
+    let path = fixture.path("library/drafts/a.md");
+    write_file(&path, "draft body");
+    fixture.ops.record_create(&path).unwrap();
+    assert!(doc_at(&fixture, &path).is_some());
+
+    fixture.set_exclusions(&["**/drafts/"]);
+    assert!(fixture.ops.record_create(&path).unwrap().is_none());
+    assert!(doc_at(&fixture, &path).is_none());
+}
+
+#[test]
+fn register_rejects_excluded_paths() {
+    let fixture = Fixture::new("register-excluded");
+    let path = fixture.path("library/repo/.git/config");
+    write_file(&path, "[core]\n");
+
+    assert!(fixture.ops.register(&path).is_err());
+}
+
+#[test]
+fn creating_files_under_excluded_paths_is_refused() {
+    let mut fixture = Fixture::new("create-excluded");
+    fixture.set_exclusions(&["**/drafts/"]);
+    std::fs::create_dir_all(fixture.path("library/drafts")).unwrap();
+    let path = fixture.path("library/drafts/a.md");
+
+    assert!(fixture.ops.create(&path, false).is_err());
+    assert!(doc_at(&fixture, &path).is_none());
+}
+
+#[test]
+fn touching_files_under_excluded_paths_is_refused() {
+    let mut fixture = Fixture::new("touch-excluded");
+    fixture.set_exclusions(&["**/drafts/"]);
+    let path = fixture.path("library/drafts/a.md");
+    write_file(&path, "draft body");
+
+    assert!(fixture.ops.touch(&path).is_err());
+    assert!(doc_at(&fixture, &path).is_none());
+}
+
+#[test]
+fn importing_into_an_excluded_path_is_refused() {
+    let mut fixture = Fixture::new("import-excluded");
+    fixture.set_exclusions(&["**/drafts/"]);
+    let dest = fixture.path("library/drafts");
+    std::fs::create_dir_all(&dest).unwrap();
+    let outside = fixture.dir.join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    let source = outside.join("note.md");
+    std::fs::write(&source, "outside body").unwrap();
+
+    let report = fixture.ops.import_all(&[source], &dest, false).unwrap();
+    assert_eq!(report.failed.len(), 1);
+    assert!(report.entries.is_empty());
+    let copied = dest.join("note.md");
+    assert!(!copied.exists(), "被排除的目标不应收到文件");
+    assert!(doc_at(&fixture, &copied).is_none());
 }

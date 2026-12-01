@@ -2,9 +2,11 @@
 //! 清理数据库中的失效条目。
 //!
 //! 遍历数据库全部文档，检查对应文件是否仍存在；文件已被外部删除的文档
-//! 连同其关联子表行与索引条目一并移除。删除完成后对索引做单向对账，
-//! 清掉历史遗留的孤儿条目并为路径复用条目补建索引。GUI 与 CLI 均调用本
-//! 模块，通过 [`CleanupProgress`] 回调汇报进度。
+//! 连同其关联子表行与索引条目一并移除。隐藏路径与命中排除规则的记录同样
+//! 删除：这些路径不再入库，遗留记录属于历史遗留，删除只动记录与索引条目，
+//! 不动磁盘文件。删除完成后对索引做单向对账，清掉历史遗留的孤儿条目并为
+//! 路径复用条目补建索引。GUI 与 CLI 均调用本模块，通过 [`CleanupProgress`]
+//! 回调汇报进度。
 //!
 //! 存在性判定做了批量优化，避免逐个文件 stat：文件所属目录整体缺失时，
 //! 该目录下所有记录直接判定失效，不再对每个文件逐一查盘；目录存在性结果
@@ -14,6 +16,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::error::Result;
+use crate::exclusions::IndexExclusions;
 use crate::index::Index;
 use crate::indexer::Indexer;
 use crate::store::Store;
@@ -50,14 +53,14 @@ pub struct CleanupReport {
 pub fn cleanup_documents(
     store: &Store,
     index: &Index,
+    exclusions: &IndexExclusions,
     mut on_progress: impl FnMut(&CleanupProgress),
 ) -> Result<CleanupReport> {
     let docs = store.list_documents()?;
-    // 自动清理跳过隐藏文件与隐藏文件夹（如回收站 .trash、配置文件），
-    // 它们不参与存在性判定与删除，也不计入进度。
+    // 回收站记录由回收站语义管理，不在这里判定；隐藏路径与命中排除规则的
+    // 记录一律删除。
     let docs: Vec<_> = docs
         .into_iter()
-        .filter(|d| !crate::util::is_hidden_path(Path::new(&d.path)))
         .filter(|d| d.lifecycle != "trashed")
         .collect();
     let total = docs.len();
@@ -66,7 +69,11 @@ pub fn cleanup_documents(
     let mut last_pct = 0usize;
     let mut dir_cache: HashMap<PathBuf, bool> = HashMap::new();
     for doc in docs {
-        let live = file_is_live(Path::new(&doc.path), &mut dir_cache);
+        let path = Path::new(&doc.path);
+        // 隐藏判定不查盘，先短路；排除判定传 false，记录指向的都是文件。
+        let ignored =
+            crate::util::is_hidden_path(path) || exclusions.is_excluded(path, false);
+        let live = !ignored && file_is_live(path, &mut dir_cache);
         if !live {
             removed_ids.push(doc.id);
         }

@@ -10,6 +10,9 @@ use crate::error::{Error, Result};
 
 const MIGRATED_KEY: &str = "core_config_migrated";
 
+/// 索引与登记排除项在 `settings.toml` 里的顶层键。
+pub const INDEX_EXCLUSIONS_KEY: &str = "index_exclusions";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AiConfig {
@@ -88,7 +91,40 @@ impl Config {
         Ok(())
     }
 
-    fn settings_path() -> PathBuf {
+    /// 索引与登记排除项；文件或键缺失时返回空列表。
+    pub fn index_exclusions() -> Result<Vec<String>> {
+        Self::index_exclusions_at(&Self::settings_path())
+    }
+
+    /// `index_exclusions` 的指定路径变体，供 exclusions 模块与测试使用。
+    pub fn index_exclusions_at(settings: &Path) -> Result<Vec<String>> {
+        let contents = match fs::read_to_string(settings) {
+            Ok(contents) => contents,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(Error::Io(error)),
+        };
+        let table: toml::Table = toml::from_str(&contents)
+            .map_err(|e| Error::Store(format!("settings parse error: {e}")))?;
+        Ok(exclusions_from_table(&table))
+    }
+
+    /// 写回排除项，保留文件内的其他键与其他段。
+    pub fn persist_index_exclusions(items: &[String]) -> Result<()> {
+        Self::persist_index_exclusions_at(&Self::settings_path(), items)
+    }
+
+    pub fn persist_index_exclusions_at(settings: &Path, items: &[String]) -> Result<()> {
+        let items = normalized_exclusions(items);
+        edit_settings(settings, |table| {
+            table.insert(
+                INDEX_EXCLUSIONS_KEY.into(),
+                toml::Value::Array(items.into_iter().map(toml::Value::String).collect()),
+            );
+            Ok(true)
+        })
+    }
+
+    pub(crate) fn settings_path() -> PathBuf {
         dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("knowcraft/settings.toml")
@@ -167,7 +203,10 @@ fn migrate_config(settings: &Path, legacy: &Path) -> Result<()> {
         };
         let keys: Vec<_> = table
             .keys()
-            .filter(|key| !matches!(key.as_str(), "data_dir" | "ai" | MIGRATED_KEY))
+            .filter(|key| {
+                !matches!(key.as_str(), "data_dir" | "ai" | MIGRATED_KEY)
+                    && key.as_str() != INDEX_EXCLUSIONS_KEY
+            })
             .cloned()
             .collect();
         for key in keys {
@@ -218,6 +257,33 @@ pub fn lock_settings(path: &Path, wait: Duration) -> io::Result<fs::File> {
             Err(error) => return Err(error.into()),
         }
     }
+}
+
+/// 顶层排除项：跳过非字符串元素与空白项。
+fn exclusions_from_table(table: &toml::Table) -> Vec<String> {
+    table
+        .get(INDEX_EXCLUSIONS_KEY)
+        .and_then(toml::Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(toml::Value::as_str)
+                .map(str::trim)
+                .filter(|item| !item.is_empty() && !item.contains('\0'))
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// 写入前规范化：去空白、丢弃空项与含 NUL 的项。
+fn normalized_exclusions(items: &[String]) -> Vec<String> {
+    items
+        .iter()
+        .map(|item| item.trim())
+        .filter(|item| !item.is_empty() && !item.contains('\0'))
+        .map(str::to_owned)
+        .collect()
 }
 
 fn edit_settings(path: &Path, update: impl FnOnce(&mut toml::Table) -> Result<bool>) -> Result<()> {
@@ -435,5 +501,58 @@ mod tests {
         fs::write(&settings, "broken = [").unwrap();
         assert!(Config::default().persist_to(&settings).is_err());
         assert_eq!(fs::read_to_string(&settings).unwrap(), "broken = [");
+    }
+
+    #[test]
+    fn index_exclusions_round_trip_and_keep_other_keys() {
+        let root = tempfile::tempdir().unwrap();
+        let settings = root.path().join("settings.toml");
+        fs::write(&settings, "data_dir = '/kept'\n[gui]\ntheme = 'dark'\n").unwrap();
+        Config::persist_index_exclusions_at(&settings, &["**/drafts/".into()]).unwrap();
+        assert_eq!(
+            Config::index_exclusions_at(&settings).unwrap(),
+            vec!["**/drafts/".to_string()]
+        );
+        let table: toml::Table = toml::from_str(&fs::read_to_string(&settings).unwrap()).unwrap();
+        assert_eq!(table["data_dir"].as_str(), Some("/kept"));
+        assert_eq!(table["gui"]["theme"].as_str(), Some("dark"));
+    }
+
+    #[test]
+    fn index_exclusions_ignore_non_string_entries() {
+        let root = tempfile::tempdir().unwrap();
+        let settings = root.path().join("settings.toml");
+        fs::write(&settings, "index_exclusions = [1, \"a\", true]\n").unwrap();
+        assert_eq!(
+            Config::index_exclusions_at(&settings).unwrap(),
+            vec!["a".to_string()]
+        );
+    }
+
+    #[test]
+    fn missing_settings_file_reads_as_no_exclusions() {
+        let root = tempfile::tempdir().unwrap();
+        let settings = root.path().join("settings.toml");
+        assert_eq!(
+            Config::index_exclusions_at(&settings).unwrap(),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn migration_keeps_index_exclusions_at_top_level() {
+        let root = tempfile::tempdir().unwrap();
+        let settings = root.path().join("settings.toml");
+        let legacy = root.path().join("config.toml");
+        fs::write(
+            &settings,
+            "index_exclusions = [\"**/drafts/\"]\ntheme = 'dark'\n",
+        )
+        .unwrap();
+        fs::write(&legacy, "data_dir = '/old'\n").unwrap();
+        migrate_config(&settings, &legacy).unwrap();
+        let table: toml::Table = toml::from_str(&fs::read_to_string(&settings).unwrap()).unwrap();
+        assert_eq!(table["index_exclusions"][0].as_str(), Some("**/drafts/"));
+        assert_eq!(table["gui"]["theme"].as_str(), Some("dark"));
     }
 }

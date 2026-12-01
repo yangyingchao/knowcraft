@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
+use knowcraft_core::exclusions::IndexExclusions;
 use knowcraft_core::index::Index;
 use knowcraft_core::index_maintenance::{IndexMaintenance, IndexRequest, IndexScope};
 use knowcraft_core::model::Document;
@@ -42,6 +43,20 @@ impl Fixture {
         )
         .with_threads(threads);
         self
+    }
+
+    /// 写入排除项并注入维护任务：夹具用真实设置文件，避免依赖进程环境。
+    fn set_exclusions(&mut self, entries: &[&str]) {
+        let settings = self.dir.join("settings.toml");
+        let list = entries
+            .iter()
+            .map(|entry| format!("\"{entry}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        std::fs::write(&settings, format!("index_exclusions = [{list}]\n")).unwrap();
+        self.maintenance.set_exclusions(Arc::new(IndexExclusions::from_settings(
+            &settings, &self.dir,
+        )));
     }
 
     fn write(&self, name: &str, content: &str) -> PathBuf {
@@ -346,4 +361,43 @@ fn rebuild_reports_documents_whose_files_are_gone() {
         "error"
     );
     assert!(fixture.index.entries().unwrap().is_empty());
+}
+
+fn register_draft(fixture: &Fixture, content: &str) -> (PathBuf, i64) {
+    let drafts = fixture.dir.join("library/drafts");
+    std::fs::create_dir_all(&drafts).unwrap();
+    let path = drafts.join("hidden.md");
+    std::fs::write(&path, content).unwrap();
+    let id = fixture.register(&path);
+    (path, id)
+}
+
+#[test]
+fn excluded_paths_leave_the_index_and_become_orphans() {
+    let mut fixture = Fixture::new("excluded-orphans");
+    let keep = fixture.write("keep.md", "keep-word");
+    let keep_id = fixture.register(&keep);
+    let (_, hidden_id) = register_draft(&fixture, "hidden-word");
+
+    fixture.incremental_all();
+    assert_eq!(fixture.hits("hidden-word"), vec![hidden_id]);
+
+    fixture.set_exclusions(&["**/drafts/"]);
+    let report = fixture.incremental_all();
+    assert!(fixture.hits("hidden-word").is_empty());
+    assert_eq!(fixture.hits("keep-word"), vec![keep_id]);
+    assert!(report.orphans_removed >= 1);
+}
+
+#[test]
+fn rebuild_skips_excluded_paths() {
+    let mut fixture = Fixture::new("rebuild-excluded");
+    let keep = fixture.write("keep.md", "keep-word");
+    fixture.register(&keep);
+    register_draft(&fixture, "hidden-word");
+
+    fixture.set_exclusions(&["**/drafts/"]);
+    fixture.run(IndexRequest::Rebuild);
+    assert!(fixture.hits("hidden-word").is_empty());
+    assert_eq!(fixture.hits("keep-word").len(), 1);
 }

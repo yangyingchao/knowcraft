@@ -7,6 +7,7 @@ pub mod cleanup;
 pub mod config;
 pub mod desktop_integration;
 pub mod error;
+pub mod exclusions;
 pub mod extract;
 pub mod file_providers;
 pub mod fileops;

@@ -17,6 +17,7 @@ use std::{
 
 use crate::{
     error::Result,
+    exclusions::IndexExclusions,
     index::Index,
     indexer::{is_indexable, Indexer},
     model::Document,
@@ -74,17 +75,30 @@ pub struct IndexMaintenance {
     data_dir: PathBuf,
     lock: Arc<WriteLock>,
     threads: usize,
+    exclusions: Arc<IndexExclusions>,
 }
 
 impl IndexMaintenance {
     pub fn new(store: Store, index: Index, data_dir: PathBuf, lock: Arc<WriteLock>) -> Self {
+        let exclusions = IndexExclusions::current(&data_dir);
         IndexMaintenance {
             store,
             index,
             data_dir,
             lock,
             threads: default_threads(),
+            exclusions,
         }
+    }
+
+    /// 注入排除集合，供测试使用；生产代码走 [`IndexExclusions::current`]。
+    pub fn set_exclusions(&mut self, exclusions: Arc<IndexExclusions>) {
+        self.exclusions = exclusions;
+    }
+
+    /// 文档是否进入索引：非回收站、非隐藏路径、未命中排除规则。
+    fn is_included(&self, document: &Document) -> bool {
+        is_indexable(document) && !self.exclusions.is_excluded(Path::new(&document.path), false)
     }
 
     /// 指定正文提取的并行线程数；0 视为 1。
@@ -125,7 +139,7 @@ impl IndexMaintenance {
             .collect();
         let indexable_ids: HashSet<i64> = documents
             .iter()
-            .filter(|doc| is_indexable(doc))
+            .filter(|doc| self.is_included(doc))
             .map(|doc| doc.id)
             .collect();
         let registered: HashSet<String> = documents.iter().map(|doc| doc.path.clone()).collect();
@@ -137,7 +151,7 @@ impl IndexMaintenance {
 
         let mut candidates: Vec<Document> = Vec::new();
         let mut remove_ids: Vec<i64> = Vec::new();
-        for doc in documents.iter().filter(|doc| is_indexable(doc)) {
+        for doc in documents.iter().filter(|doc| self.is_included(doc)) {
             if !within_scope(Path::new(&doc.path), scope) {
                 continue;
             }
@@ -193,7 +207,7 @@ impl IndexMaintenance {
         let mut result = IndexReport::default();
         let mut syncable: Vec<Document> = Vec::new();
 
-        for doc in documents.into_iter().filter(is_indexable) {
+        for doc in documents.into_iter().filter(|doc| self.is_included(doc)) {
             if file_fingerprint(Path::new(&doc.path)).is_none() {
                 if let Err(error) = self.store.set_index_status(doc.id, "error") {
                     eprintln!("index: marking {} error failed: {error}", doc.path);

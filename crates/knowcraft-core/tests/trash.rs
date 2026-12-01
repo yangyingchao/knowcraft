@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use knowcraft_core::cleanup::cleanup_documents;
+use knowcraft_core::exclusions::IndexExclusions;
 use knowcraft_core::index::Index;
 use knowcraft_core::model::Document;
 use knowcraft_core::store::Store;
@@ -152,7 +153,12 @@ fn cleanup_skips_trashed_lifecycle_even_when_file_missing() {
     std::fs::remove_file(&doc.path).unwrap();
     store.insert_document(&doc).unwrap();
 
-    let report = cleanup_documents(&store, &index, |_| {}).unwrap();
+    let report = cleanup_documents(
+        &store,
+        &index,
+        &IndexExclusions::from_settings(&dir.join("settings.toml"), &dir),
+        |_| {},
+    ).unwrap();
 
     assert_eq!(report.removed, 0);
     assert!(store.find_by_uuid(&uuid).unwrap().is_some());

@@ -239,3 +239,191 @@ pub(super) fn validate_exclusion_input(
     }
     Ok(normalized)
 }
+
+/// 索引排除项控件：列表存于 `settings.toml` 顶层键，经 core 接口读写。
+///
+/// 内置清单（git 内部目录与常见工具缓存）恒生效，这里只追加用户项。
+pub(super) fn index_exclusions_control() -> gtk::Box {
+    let control = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    control.set_hexpand(true);
+
+    let field = form_entry();
+    field.set_hexpand(true);
+    field.set_width_chars(1);
+    field.set_placeholder_text(Some(&crate::i18n::tr(
+        "Folder name or glob pattern, e.g. **/drafts/",
+    )));
+    super::super::accessibility::set_label(&field, &crate::i18n::tr("Index exclusion"));
+
+    let add_btn = gtk::Button::with_label(&crate::i18n::tr("Add"));
+    add_btn.add_css_class("settings-action-button");
+    add_btn.set_valign(gtk::Align::Fill);
+
+    let input_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    input_row.add_css_class("settings-exclusions-input");
+    input_row.append(&field);
+    input_row.append(&add_btn);
+
+    let error_label = form_error_label();
+    control.append(&input_row);
+    control.append(&error_label);
+
+    let rows = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let list_scroll = gtk::ScrolledWindow::builder()
+        .child(&rows)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vscrollbar_policy(gtk::PolicyType::Automatic)
+        .min_content_height(180)
+        .max_content_height(180)
+        .propagate_natural_height(true)
+        .build();
+    list_scroll.add_css_class("settings-exclusions-list");
+    control.append(&list_scroll);
+    render_index_rows(&rows);
+
+    let field_for_add = field.downgrade();
+    let error_for_add = error_label.downgrade();
+    let rows_for_add = rows.downgrade();
+    let do_add = Rc::new(move || {
+        let (Some(field), Some(error), Some(rows)) = (
+            field_for_add.upgrade(),
+            error_for_add.upgrade(),
+            rows_for_add.upgrade(),
+        ) else {
+            return;
+        };
+        let current = read_index_exclusions();
+        match validate_index_exclusion_input(&field.text(), &current) {
+            Ok(entry) => {
+                set_form_field_error(&field, &error, None);
+                let mut updated = current;
+                updated.push(entry);
+                match write_index_exclusions(&updated) {
+                    Ok(()) => {
+                        field.set_text("");
+                        render_index_rows(&rows);
+                    }
+                    Err(message) => set_form_field_error(&field, &error, Some(&message)),
+                }
+            }
+            Err(message) => set_form_field_error(&field, &error, Some(message)),
+        }
+    });
+
+    let do_add_activate = do_add.clone();
+    field.connect_activate(move |_| do_add_activate());
+
+    let error_for_change = error_label.downgrade();
+    field.connect_changed(move |field| {
+        if let Some(error) = error_for_change.upgrade() {
+            set_form_field_error(field, &error, None);
+        }
+    });
+
+    let do_add_click = do_add.clone();
+    add_btn.connect_clicked(move |_| do_add_click());
+
+    control
+}
+
+fn read_index_exclusions() -> Vec<String> {
+    match knowcraft_core::config::Config::index_exclusions() {
+        Ok(items) => items,
+        Err(error) => {
+            tracing::warn!(%error, "reading index exclusions failed");
+            Vec::new()
+        }
+    }
+}
+
+fn write_index_exclusions(items: &[String]) -> Result<(), String> {
+    knowcraft_core::config::Config::persist_index_exclusions(items)
+        .map_err(|error| error.to_string())
+}
+
+fn render_index_rows(container: &gtk::Box) {
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+    let items = read_index_exclusions();
+    if items.is_empty() {
+        let empty = gtk::Label::new(Some(&crate::i18n::tr(
+            "No custom index exclusions. git internals and common tool caches are excluded automatically.",
+        )));
+        empty.add_css_class("settings-option-description");
+        empty.add_css_class("settings-exclusion-row");
+        empty.set_xalign(0.0);
+        empty.set_wrap(true);
+        container.append(&empty);
+        return;
+    }
+    for item in items {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 9);
+        row.add_css_class("settings-exclusion-row");
+        row.append(&crate::assets::primary_icon(icons::FOLDER, 16));
+
+        let name_label = gtk::Label::new(Some(&item));
+        name_label.set_xalign(0.0);
+        name_label.set_hexpand(true);
+        name_label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+        row.append(&name_label);
+
+        let remove = gtk::Button::new();
+        remove.add_css_class("settings-action-button");
+        remove.add_css_class("settings-action-icon-button");
+        remove.add_css_class("danger");
+        remove.set_valign(gtk::Align::Center);
+        remove.set_tooltip_text(Some(&crate::i18n::tr("Remove exclusion")));
+        let remove_icon = crate::assets::danger_icon(icons::TRASH, crate::assets::CHROME_ICON_PX);
+        remove_icon.set_halign(gtk::Align::Center);
+        remove_icon.set_valign(gtk::Align::Center);
+        remove.set_child(Some(&remove_icon));
+        super::super::accessibility::set_label(
+            &remove,
+            &rust_i18n::t!("Remove exclusion %{item}", item = item),
+        );
+        let weak_rows = container.downgrade();
+        remove.connect_clicked(move |button| {
+            let mut items = read_index_exclusions();
+            items.retain(|candidate| candidate != &item);
+            match write_index_exclusions(&items) {
+                Ok(()) => {
+                    if let Some(rows) = weak_rows.upgrade() {
+                        render_index_rows(&rows);
+                    }
+                }
+                Err(error) => crate::ui::modal::show_error_dialog(
+                    button,
+                    &crate::i18n::tr("Could not save the index exclusions"),
+                    &error,
+                ),
+            }
+        });
+        row.append(&remove);
+
+        container.append(&row);
+    }
+}
+
+/// 索引排除项的输入校验：非空、无 NUL、不与已有项重复。
+///
+/// 输入按排除模式解释，glob 语法本身由 core 侧最终判定。
+pub(super) fn validate_index_exclusion_input(
+    raw: &str,
+    current: &[String],
+) -> Result<String, &'static str> {
+    let candidate = raw.trim().trim_start_matches('!').trim();
+    if candidate.is_empty() {
+        return Err("Enter a folder name or glob pattern.");
+    }
+    if candidate.contains('\0') {
+        return Err("Exclusions cannot contain NUL characters.");
+    }
+    if current
+        .iter()
+        .any(|item| item.eq_ignore_ascii_case(candidate))
+    {
+        return Err("This exclusion has already been added.");
+    }
+    Ok(candidate.to_owned())
+}

@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use knowcraft_core::cleanup::{cleanup_documents, CleanupProgress, CleanupReport};
+use knowcraft_core::exclusions::IndexExclusions;
 use knowcraft_core::index::Index;
 use knowcraft_core::model::Document;
 use knowcraft_core::store::Store;
@@ -12,6 +13,22 @@ fn test_dir(suffix: &str) -> std::path::PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+/// 内置清单生效、无用户项：设置文件不存在。
+fn no_user_exclusions(dir: &Path) -> IndexExclusions {
+    IndexExclusions::from_settings(&dir.join("settings.toml"), dir)
+}
+
+fn write_settings(dir: &Path, entries: &[&str]) -> std::path::PathBuf {
+    let settings = dir.join("settings.toml");
+    let list = entries
+        .iter()
+        .map(|entry| format!("\"{entry}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    std::fs::write(&settings, format!("index_exclusions = [{list}]\n")).unwrap();
+    settings
 }
 
 fn make_doc(id: i64, dir: &Path, name: &str, doc_type: &str, content: &str) -> Document {
@@ -56,7 +73,7 @@ fn cleanup_removes_entries_whose_files_are_missing() {
         .index_document(&store.get_document(2).unwrap().unwrap())
         .unwrap();
 
-    let report: CleanupReport = cleanup_documents(&store, &index, |_| {}).unwrap();
+    let report: CleanupReport = cleanup_documents(&store, &index, &no_user_exclusions(&dir), |_| {}).unwrap();
     assert_eq!(report.removed, 1);
     assert_eq!(report.scanned, 2);
 
@@ -91,7 +108,7 @@ fn cleanup_reports_progress_via_callback() {
     store.insert_document(&gone2).unwrap();
 
     let mut progress: Vec<CleanupProgress> = Vec::new();
-    let report = cleanup_documents(&store, &index, |p| progress.push(*p)).unwrap();
+    let report = cleanup_documents(&store, &index, &no_user_exclusions(&dir), |p| progress.push(*p)).unwrap();
 
     assert_eq!(report.scanned, 3);
     assert_eq!(report.removed, 2);
@@ -103,12 +120,12 @@ fn cleanup_reports_progress_via_callback() {
 }
 
 #[test]
-fn cleanup_skips_hidden_entries() {
+fn cleanup_removes_hidden_entries() {
     let dir = test_dir("hidden");
     let store = Store::open(&dir).unwrap();
     let index = Index::open(&dir).unwrap();
 
-    // 隐藏目录下的缺失条目：不应被清理。
+    // 隐藏目录下的缺失条目：隐藏路径不再入库，遗留记录一并清理。
     let hidden_dir = dir.join(".hidden");
     std::fs::create_dir_all(&hidden_dir).unwrap();
     let mut h = make_doc(1, &hidden_dir, "secret.md", "md", "s");
@@ -122,11 +139,12 @@ fn cleanup_skips_hidden_entries() {
     std::fs::remove_file(dir.join("visible.md")).unwrap();
     store.insert_document(&v).unwrap();
 
-    let report = cleanup_documents(&store, &index, |_| {}).unwrap();
-    assert_eq!(report.removed, 1);
-    assert_eq!(report.scanned, 1);
-    // 隐藏条目保留，可见缺失条目删除。
-    assert!(store.get_document(1).unwrap().is_some());
+    let report =
+        cleanup_documents(&store, &index, &no_user_exclusions(&dir), |_| {}).unwrap();
+    assert_eq!(report.removed, 2);
+    assert_eq!(report.scanned, 2);
+    // 隐藏条目与可见缺失条目都删除。
+    assert!(store.get_document(1).unwrap().is_none());
     assert!(store.get_document(2).unwrap().is_none());
 }
 
@@ -149,7 +167,7 @@ fn cleanup_removes_everything_under_a_missing_directory() {
     }
     std::fs::remove_dir_all(&sub).unwrap();
 
-    let report = cleanup_documents(&store, &index, |_| {}).unwrap();
+    let report = cleanup_documents(&store, &index, &no_user_exclusions(&dir), |_| {}).unwrap();
     assert_eq!(report.removed, 5);
     assert_eq!(report.scanned, 5);
     assert!(store.list_documents().unwrap().is_empty());
@@ -168,7 +186,7 @@ fn cleanup_with_all_live_files_removes_nothing() {
         .insert_document(&make_doc(2, &dir, "b.md", "md", "beta"))
         .unwrap();
 
-    let report = cleanup_documents(&store, &index, |_| {}).unwrap();
+    let report = cleanup_documents(&store, &index, &no_user_exclusions(&dir), |_| {}).unwrap();
     assert_eq!(report.removed, 0);
     assert_eq!(report.scanned, 2);
     assert_eq!(store.list_documents().unwrap().len(), 2);
@@ -193,7 +211,7 @@ fn cleanup_removes_orphaned_index_entries() {
     index.index_document(&orphan).unwrap();
     assert_eq!(index.search("needle", 10).unwrap().len(), 2);
 
-    let report = cleanup_documents(&store, &index, |_| {}).unwrap();
+    let report = cleanup_documents(&store, &index, &no_user_exclusions(&dir), |_| {}).unwrap();
     assert_eq!(report.removed, 0, "文件都在，数据库不应删除任何行");
     assert_eq!(report.index_removed, 1, "孤儿索引条目应被移除");
     assert_eq!(
@@ -217,7 +235,7 @@ fn cleanup_reindexes_an_entry_whose_path_moved_to_a_new_id() {
     stale.id = 99;
     index.index_document(&stale).unwrap();
 
-    let report = cleanup_documents(&store, &index, |_| {}).unwrap();
+    let report = cleanup_documents(&store, &index, &no_user_exclusions(&dir), |_| {}).unwrap();
     assert_eq!(report.removed, 0);
     assert_eq!(report.index_removed, 1, "旧 id 条目应移除");
     assert_eq!(report.reindexed, 1, "同一路径的有效记录应按新 id 重建");
@@ -225,4 +243,46 @@ fn cleanup_reindexes_an_entry_whose_path_moved_to_a_new_id() {
     let hits = index.search("needle", 10).unwrap();
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].document_id, live);
+}
+
+#[test]
+fn cleanup_removes_records_under_excluded_paths_and_keeps_the_files() {
+    let dir = test_dir("excluded");
+    let store = Store::open(&dir).unwrap();
+    let index = Index::open(&dir).unwrap();
+    let settings = write_settings(&dir, &["**/drafts/"]);
+    let exclusions = IndexExclusions::from_settings(&settings, &dir);
+
+    let live = store
+        .insert_document(&make_doc(1, &dir, "live.md", "md", "live body"))
+        .unwrap();
+    let drafts = dir.join("library/drafts");
+    std::fs::create_dir_all(&drafts).unwrap();
+    let draft = make_doc(2, &drafts, "a.md", "md", "draft needle");
+    store.insert_document(&draft).unwrap();
+    index.index_document(&draft).unwrap();
+
+    let report = cleanup_documents(&store, &index, &exclusions, |_| {}).unwrap();
+
+    assert_eq!(report.removed, 1);
+    assert!(store.get_document(live).unwrap().is_some());
+    assert!(store.get_document(2).unwrap().is_none());
+    assert!(drafts.join("a.md").is_file(), "磁盘文件必须保留");
+    assert!(index.search("needle", 10).unwrap().is_empty());
+}
+
+#[test]
+fn cleanup_keeps_trashed_records() {
+    let dir = test_dir("trashed-kept");
+    let store = Store::open(&dir).unwrap();
+    let index = Index::open(&dir).unwrap();
+
+    let mut trashed = make_doc(1, &dir, "gone.md", "md", "gone");
+    trashed.lifecycle = "trashed".to_string();
+    std::fs::remove_file(dir.join("gone.md")).unwrap();
+    store.insert_document(&trashed).unwrap();
+
+    let report = cleanup_documents(&store, &index, &no_user_exclusions(&dir), |_| {}).unwrap();
+    assert_eq!(report.removed, 0);
+    assert!(store.get_document(1).unwrap().is_some());
 }

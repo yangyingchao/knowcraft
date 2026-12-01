@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- 新增索引排除项：settings.toml 顶层的 index_exclusions 与内置工具缓存清单决定哪些路径不入知识库、
+  不进索引；GUI 设置页在全局搜索排除项下方提供编辑入口，kc cleanup 清理排除路径的存量记录
 ### Changed
 ### Fixed
 

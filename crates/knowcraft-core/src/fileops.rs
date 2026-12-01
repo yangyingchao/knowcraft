@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use crate::archive::Archive;
 use crate::error::{Error, Result};
+use crate::exclusions::IndexExclusions;
 use crate::extract;
 use crate::index::Index;
 use crate::indexer::Indexer;
@@ -156,6 +157,7 @@ pub struct FileOps {
     archive: Archive,
     trash: Trash,
     lock: Arc<WriteLock>,
+    exclusions: Arc<IndexExclusions>,
 }
 
 impl FileOps {
@@ -173,6 +175,7 @@ impl FileOps {
         let workflow = Workflow::new(store.clone(), data_dir.clone())?;
         let archive = Archive::new(data_dir.clone())?;
         let trash = Trash::new(data_dir.clone());
+        let exclusions = IndexExclusions::current(&data_dir);
         Ok(FileOps {
             data_dir,
             canonical_data_dir,
@@ -182,7 +185,31 @@ impl FileOps {
             archive,
             trash,
             lock,
+            exclusions,
         })
+    }
+
+    /// 注入排除集合，供测试使用；生产代码走 [`IndexExclusions::current`]。
+    pub fn set_exclusions(&mut self, exclusions: Arc<IndexExclusions>) {
+        self.exclusions = exclusions;
+    }
+
+    /// 路径是否不参与入库：隐藏路径或命中排除规则。
+    fn is_ignored(&self, path: &Path, is_dir: bool) -> bool {
+        crate::util::is_hidden_path(path) || self.exclusions.is_excluded(path, is_dir)
+    }
+
+    /// 清掉被排除路径的旧记录与索引条目；`trashed` 记录不动。
+    fn purge_excluded(&self, path: &Path) -> Result<()> {
+        let Some(doc) = self.store.find_by_path(&path_str(path))? else {
+            return Ok(());
+        };
+        if doc.lifecycle == "trashed" {
+            return Ok(());
+        }
+        self.index.remove(doc.id)?;
+        self.store.delete_document(doc.id)?;
+        Ok(())
     }
 
     /// 新建文件或目录。目录不登记，返回 `None`；文件按位置登记并建索引。
@@ -190,6 +217,12 @@ impl FileOps {
         let _guard = self.lock.acquire()?;
         self.validate_inside(path)?;
         self.validate_not_root(path)?;
+        if !is_dir && self.is_ignored(path, false) {
+            return Err(Error::FileOps(format!(
+                "path is excluded from the knowledge base: {}",
+                path.display()
+            )));
+        }
         let location = classify(&self.data_dir, path);
         let Some((lifecycle, storage)) = initial_state(location) else {
             return Err(Error::FileOps(format!(
@@ -229,6 +262,12 @@ impl FileOps {
         let _guard = self.lock.acquire()?;
         self.validate_inside(path)?;
         self.validate_not_root(path)?;
+        if self.is_ignored(path, path.is_dir()) {
+            return Err(Error::FileOps(format!(
+                "path is excluded from the knowledge base: {}",
+                path.display()
+            )));
+        }
         let location = classify(&self.data_dir, path);
         let Some((lifecycle, storage)) = initial_state(location) else {
             return Err(Error::FileOps(format!(
@@ -308,6 +347,12 @@ impl FileOps {
         if !path.is_file() {
             return Err(Error::FileOps(format!(
                 "register requires an existing regular file: {}",
+                path.display()
+            )));
+        }
+        if self.is_ignored(path, false) {
+            return Err(Error::FileOps(format!(
+                "path is excluded from the knowledge base: {}",
                 path.display()
             )));
         }
@@ -417,11 +462,17 @@ impl FileOps {
         let name = source
             .file_name()
             .ok_or_else(|| Error::FileOps(format!("source has no file name: {}", src.display())))?;
+        let target = dest.join(name);
+        if self.is_ignored(&target, source.is_dir()) {
+            return Err(Error::FileOps(format!(
+                "import target is excluded from the knowledge base: {}",
+                target.display()
+            )));
+        }
         if source.is_dir() {
-            self.import_dir(&source, &dest.join(name), force)
-                .map(Imported::Directory)
+            self.import_dir(&source, &target, force).map(Imported::Directory)
         } else if source.is_file() {
-            self.import_file(&source, &dest.join(name), force)
+            self.import_file(&source, &target, force)
         } else {
             Err(Error::FileOps(format!(
                 "source is not a regular file or directory: {}",
@@ -892,6 +943,10 @@ impl FileOps {
         if !path.is_file() {
             return Ok(None);
         }
+        if self.is_ignored(path, false) {
+            self.purge_excluded(path)?;
+            return Ok(None);
+        }
         let path_text = path_str(path);
         if let Some(doc) = self.store.find_by_path(&path_text)? {
             if doc.index_status != "indexed" {
@@ -909,6 +964,10 @@ impl FileOps {
     }
 
     fn record_copy_target(&self, path: &Path) -> Result<RecordOutcome> {
+        if self.is_ignored(path, false) {
+            self.purge_excluded(path)?;
+            return Ok(RecordOutcome::default());
+        }
         let path_text = path_str(path);
         if let Some(doc) = self.store.find_by_path(&path_text)? {
             let checksum = self.workflow.checksum(path)?;
@@ -951,6 +1010,16 @@ impl FileOps {
 
         let target = classify(&self.data_dir, to);
         self.remove_target_record(doc.id, to)?;
+        // 只按排除规则判定，不用隐藏判定：回收站 `.trash` 本身是隐藏路径，
+        // 但那是受管语义，记录要按 trashed 保留。
+        if self.exclusions.is_excluded(to, to.is_dir()) {
+            // 移入排除路径等同移出知识库：源记录与索引条目一并清掉。
+            if doc.lifecycle != "trashed" {
+                self.index.remove(doc.id)?;
+                self.store.delete_document(doc.id)?;
+            }
+            return Ok(MoveReport::default());
+        }
         let mut docs = 0;
         let mut index_failed = 0;
         match target {
@@ -1012,6 +1081,10 @@ impl FileOps {
     }
 
     fn register_copy_target(&self, path: &Path) -> Result<RecordOutcome> {
+        if self.is_ignored(path, false) {
+            self.purge_excluded(path)?;
+            return Ok(RecordOutcome::default());
+        }
         // 目标此前不存在；命中记录必为孤儿，删掉后按新身份登记。
         if let Some(existing) = self.store.find_by_path(&path_str(path))? {
             self.index.remove(existing.id)?;

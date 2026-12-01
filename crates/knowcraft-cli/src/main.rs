@@ -1183,17 +1183,23 @@ fn main() -> anyhow::Result<()> {
             use std::io::{IsTerminal, Write};
             let tty = std::io::stdout().is_terminal();
             let index = Index::open(&cfg.data_dir)?;
-            let report = knowcraft_core::cleanup::cleanup_documents(&store, &index, |p| {
-                // fzf 风格：同一行用回车符重绘，不逐条换行刷屏；非终端不输出。
-                if tty {
-                    let pct = p.scanned as f64 * 100.0 / p.total as f64;
-                    print!(
-                        "\rcleaning {}/{} removed={} ({:.1}%)",
-                        p.scanned, p.total, p.removed, pct
-                    );
-                    let _ = std::io::stdout().flush();
-                }
-            })?;
+            let exclusions = knowcraft_core::exclusions::IndexExclusions::current(&cfg.data_dir);
+            let report = knowcraft_core::cleanup::cleanup_documents(
+                &store,
+                &index,
+                &exclusions,
+                |p| {
+                    // fzf 风格：同一行用回车符重绘，不逐条换行刷屏；非终端不输出。
+                    if tty {
+                        let pct = p.scanned as f64 * 100.0 / p.total as f64;
+                        print!(
+                            "\rcleaning {}/{} removed={} ({:.1}%)",
+                            p.scanned, p.total, p.removed, pct
+                        );
+                        let _ = std::io::stdout().flush();
+                    }
+                },
+            )?;
             if tty {
                 println!();
             }

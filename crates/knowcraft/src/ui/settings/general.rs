@@ -317,6 +317,7 @@ fn append_browsing_options(content: &gtk::Box, manager: &Rc<PreferenceManager>) 
     }
     append_search_limit_options(&search, manager);
     append_search_exclusions_option(&search, manager);
+    append_index_exclusions_option(&search);
 }
 
 fn append_folder_view_options(content: &gtk::Box, manager: &Rc<PreferenceManager>) {
@@ -413,6 +414,18 @@ fn append_search_exclusions_option(content: &gtk::Box, manager: &Rc<PreferenceMa
     let row = super::control_row(
         "Global search exclusions",
         "Exclude folder names or directory paths from global search.",
+        &editor,
+    );
+    row.add_css_class("settings-exclusions-row");
+    row.set_orientation(gtk::Orientation::Vertical);
+    content.append(&row);
+}
+
+fn append_index_exclusions_option(content: &gtk::Box) {
+    let editor = super::exclusions::index_exclusions_control();
+    let row = super::control_row(
+        "Index exclusions",
+        "Exclude files and folders from indexing by name or glob pattern.",
         &editor,
     );
     row.add_css_class("settings-exclusions-row");

@@ -24,24 +24,6 @@ const PUBLISH_INTERVAL: Duration = Duration::from_millis(50);
 /// The shortest gap between the starts of two rescans of one index for outside changes.
 const MIN_REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 
-// Keep tool configuration searchable while pruning generated subtrees.
-const GENERATED_TREE_GLOBS: [&str; 14] = [
-    "!**/.cache/",
-    "!**/.cargo/registry/",
-    "!**/.cargo/git/",
-    "!**/.rustup/downloads/",
-    "!**/.gradle/caches/",
-    "!**/.gradle/wrapper/dists/",
-    "!**/.m2/repository/",
-    "!**/.npm/_cacache/",
-    "!**/.bun/install/cache/",
-    "!**/go/pkg/mod/",
-    "!**/node_modules/",
-    "!**/target/",
-    "!**/.venv/",
-    "!**/__pycache__/",
-];
-
 /// Bounds worst-case index memory on an adversarially large tree. Each retained `SearchItem`
 /// and its traversal-wide deduplication key store full path strings, so cost scales with path
 /// length, not just entry count: roughly 80-180 MB at this cap for typical paths, but up to

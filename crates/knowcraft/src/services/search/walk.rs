@@ -11,10 +11,11 @@ use std::{
 };
 
 use super::{
-    GENERATED_TREE_GLOBS, PUBLISH_INTERVAL, SearchCoverage, SearchExclusions, SearchItem,
-    SharedIndex, TraversalBudget, file_activity, native_kind, unique_roots,
+    PUBLISH_INTERVAL, SearchCoverage, SearchExclusions, SearchItem, SharedIndex, TraversalBudget,
+    file_activity, native_kind, unique_roots,
 };
 use crate::model::{EntryKind, MetadataValue};
+use knowcraft_core::exclusions::BUILTIN_INDEX_EXCLUSIONS;
 
 struct DirectoryTask {
     path: PathBuf,
@@ -33,7 +34,7 @@ struct ScheduledDirectory {
 
 pub(super) fn build_root_overrides(root: &Path) -> ignore::overrides::Override {
     let mut overrides = ignore::overrides::OverrideBuilder::new(root);
-    for generated_tree in GENERATED_TREE_GLOBS {
+    for generated_tree in BUILTIN_INDEX_EXCLUSIONS {
         overrides
             .add(generated_tree)
             .expect("valid generated-tree prune glob");
