@@ -259,6 +259,10 @@ fn install_browser_actions(
     browser: &BrowserView,
     preferences: &Rc<PreferenceManager>,
 ) {
+    let editor_view = browser.clone();
+    add_guarded_window_action(window, actions, "open-in-editor", browser, None, move || {
+        editor_view.open_in_editor();
+    });
     let terminal_view = browser.clone();
     add_guarded_window_action(window, actions, "open-terminal", browser, None, move || {
         terminal_view.open_terminal();

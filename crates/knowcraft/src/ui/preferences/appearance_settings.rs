@@ -240,7 +240,7 @@ impl PreferenceManager {
     }
 
     pub fn set_interface_font(&self, family: Option<String>) {
-        let family = super::stored::normalized_font_family(family);
+        let family = super::stored::normalized_optional_text(family);
         if self.interface_font() == family {
             return;
         }

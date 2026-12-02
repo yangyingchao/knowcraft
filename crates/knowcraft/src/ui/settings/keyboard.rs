@@ -1040,6 +1040,7 @@ const NAMES: &[(Command, &str)] = &[
     (TAB_MOVE_LEFT, "Move tab left"),
     (TAB_MOVE_RIGHT, "Move tab right"),
     (JUMP_TO_FOLDER, "Jump to a folder"),
+    (EDITOR, "Open in the editor"),
     (TERMINAL, "Open a terminal"),
     (TERMINAL_EXTERNAL, "Open a terminal window"),
     (FILE_MANAGER, "Open a file manager"),

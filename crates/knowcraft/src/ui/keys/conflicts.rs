@@ -11,7 +11,8 @@ use super::{
     Binding, CUSTOM_ACTIONS, Command, Digits, Keymap, Map, SHORTCUT_MODIFIERS, alias,
     bindings::{
         ARROW_SCOPE, BACKSPACE, CHOOSE_FOLDER, COMPLETE, CONTEXT_MENU, DELETE_PERMANENTLY, DOWN,
-        END_KEY, ENTER, ESCAPE, EXTEND_DOWN, EXTEND_LEFT, EXTEND_PAGE_DOWN, EXTEND_PAGE_UP,
+        EDITOR, END_KEY, ENTER, ESCAPE, EXTEND_DOWN, EXTEND_LEFT, EXTEND_PAGE_DOWN,
+        EXTEND_PAGE_UP,
         EXTEND_RIGHT, EXTEND_TO_FIRST, EXTEND_TO_LAST, EXTEND_UP, FILE_MANAGER, FILTER,
         FILTER_SLASH, FIND_IN_PREVIEW, FOCUS_NEXT, FOCUS_PREVIOUS, HIDDEN_FILES, HISTORY_BACK,
         HISTORY_FORWARD, HOME_FOLDER, HOME_KEY, JUMP_TO_FOLDER, LEFT, LOCATION,
@@ -523,6 +524,7 @@ const IN_TEXT_FIELDS: &[Command] = &[
 /// Commands a text field stage matches only from the default table, most in
 /// both modes. The terminal key runs from the file list and sidebar only.
 const IN_DEFAULT_TEXT_FIELDS: &[Command] = &[
+    EDITOR,
     TERMINAL,
     TERMINAL_EXTERNAL,
     FILE_MANAGER,

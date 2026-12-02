@@ -12,7 +12,8 @@ use crate::ui::modal::{ModalHost, dismiss_modal_layer, modal_layer, show_error_d
 use crate::ui::terminal;
 use gtk::gio;
 use gtk::prelude::*;
-use std::path::Path;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::rc::{Rc, Weak};
 
@@ -462,4 +463,111 @@ pub(in crate::ui) fn launch_terminal(location: &Location, parent: &impl IsA<gtk:
             );
         }
     });
+}
+
+/// F3: hands the selection to the editor the user configured, or to the one
+/// `$EDITOR`, then `$VISUAL`, names. Only local paths are handed over, and the
+/// child is started off the UI thread, as `launch_terminal` does.
+pub(in crate::ui) fn open_entries_in_editor(
+    entries: &[FileEntry],
+    editor: Option<&str>,
+    parent: &impl IsA<gtk::Widget>,
+) {
+    let mut paths = Vec::with_capacity(entries.len());
+    for entry in entries {
+        match openable_local_path(&entry.location) {
+            Ok(path) => paths.push(path),
+            Err(message) => {
+                show_error_dialog(
+                    parent,
+                    &crate::i18n::tr("Unable to open item"),
+                    &crate::i18n::tr(message),
+                );
+                return;
+            }
+        }
+    }
+    let command = editor
+        .map(str::to_owned)
+        .or_else(|| std::env::var("EDITOR").ok())
+        .or_else(|| std::env::var("VISUAL").ok());
+    let argv = match command.as_deref().map(|command| editor_argv(command, &paths)) {
+        Some(Ok(argv)) => argv,
+        Some(Err(EditorCommandError::Unparsable)) => {
+            show_error_dialog(
+                parent,
+                &crate::i18n::tr("Unable to open editor"),
+                &crate::i18n::tr("The editor command could not be parsed"),
+            );
+            return;
+        }
+        _ => {
+            show_error_dialog(
+                parent,
+                &crate::i18n::tr("Unable to open editor"),
+                &crate::i18n::tr("No editor is configured. Set one in Settings, or set $EDITOR."),
+            );
+            return;
+        }
+    };
+    let parent = parent.as_ref().downgrade();
+    let launched = terminal::spawn_reaped(move || {
+        editor_command(&argv).spawn().map_err(|error| {
+            tracing::warn!(%error, "unable to launch editor");
+            error.to_string()
+        })
+    });
+    glib::MainContext::default().spawn_local(async move {
+        if let (Err(detail), Some(parent)) = (launched.await, parent.upgrade()) {
+            show_error_dialog(&parent, &crate::i18n::tr("Unable to open editor"), &detail);
+        }
+    });
+}
+
+/// The path an external program can be given, or the message to show instead.
+fn openable_local_path(location: &Location) -> Result<PathBuf, &'static str> {
+    if is_trash_location(location) {
+        return Err("Items in Trash cannot be opened");
+    }
+    if location.is_administrator() {
+        return Err(ADMINISTRATOR_OPEN_REFUSAL);
+    }
+    location
+        .native_path()
+        .map(Path::to_path_buf)
+        .ok_or("This location is not a local folder")
+}
+
+enum EditorCommandError {
+    /// No editor is configured, or the command names nothing to run.
+    Missing,
+    /// The command line has an unterminated quote or a stray escape.
+    Unparsable,
+}
+
+/// The editor's own words, then the paths, as the child's argv.
+fn editor_argv(command: &str, paths: &[PathBuf]) -> Result<Vec<OsString>, EditorCommandError> {
+    let command = command.trim();
+    if command.is_empty() {
+        return Err(EditorCommandError::Missing);
+    }
+    let argv = glib::shell_parse_argv(command).map_err(|_| EditorCommandError::Unparsable)?;
+    if argv.is_empty() {
+        return Err(EditorCommandError::Missing);
+    }
+    Ok(argv
+        .into_iter()
+        .chain(paths.iter().map(|path| path.clone().into_os_string()))
+        .collect())
+}
+
+fn editor_command(argv: &[OsString]) -> Command {
+    let mut command = Command::new(&argv[0]);
+    command.args(&argv[1..]);
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    crate::child_environment::restore_command(&mut command);
+    command
 }

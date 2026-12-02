@@ -211,6 +211,10 @@ pub(in crate::ui) struct Preferences {
     cross_volume_drop_strategy: String,
     #[serde(default)]
     open_folder_after_drop: bool,
+    /// The command that opens the selection in an external editor; empty means
+    /// `$EDITOR`, then `$VISUAL`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    external_editor: Option<String>,
     #[serde(default = "default_date_format")]
     date_format: String,
     #[serde(default = "default_enabled")]

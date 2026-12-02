@@ -50,6 +50,7 @@ pub(in crate::ui) fn non_default_preferences() -> Preferences {
         icons_thumbnail_size: 128,
         cross_volume_drop_strategy: CrossVolumeDropStrategy::Move.as_str().into(),
         open_folder_after_drop: true,
+        external_editor: Some("fixture-edit -w".into()),
         date_format: "iso".into(),
         restore_tabs: false,
         remember_folder_views: false,

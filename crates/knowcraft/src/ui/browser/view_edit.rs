@@ -269,6 +269,27 @@ impl BrowserView {
         launch_file_manager(&location, &self.state.overlay);
     }
 
+    /// F3 hands the selection to the external editor the user configured. The
+    /// entries come from the same places `confirm_delete` takes them from.
+    pub fn open_in_editor(&self) {
+        self.state.sync_mode_selection();
+        let entries = if let Some(entries) = self.selected_search_results() {
+            entries
+        } else if self.view_mode() == BrowserMode::Columns {
+            self.focused_listing_depth()
+                .map(|depth| self.state.browser.command_entries(depth))
+                .filter(|entries| !entries.is_empty())
+                .unwrap_or_else(|| self.state.browser.selected_entries())
+        } else {
+            self.state.browser.selected_entries()
+        };
+        if entries.is_empty() {
+            return;
+        }
+        let editor = crate::ui::preferences::PreferenceManager::shared().external_editor();
+        open_entries_in_editor(&entries, editor.as_deref(), &self.state.overlay);
+    }
+
     /// A user Reload also retries Trash on mounts that refused it earlier.
     pub fn refresh(&self) {
         crate::adapters::trash_support::forget_all();

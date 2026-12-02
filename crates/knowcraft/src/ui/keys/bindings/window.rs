@@ -70,6 +70,8 @@ catalog! {
         COPY_PATH: Command "copy_path" = Binding::plain(Key::y);
         PIN: Command "pin" = Binding::plain(Key::p);
         JUMP_TO_FOLDER: Command "jump_to_folder" = Binding::ctrl_shift(Key::k);
+        /// Opens the selection in the editor the user configured.
+        EDITOR: Command "open_in_editor" = Binding::plain(Key::F3);
         TERMINAL: Command "terminal" = Binding::plain(Key::F4);
         TERMINAL_EXTERNAL: Command "terminal_external" = Binding::shift(Key::F4);
         FILE_MANAGER: Command "open_file_manager" = Binding::ctrl(Key::n);

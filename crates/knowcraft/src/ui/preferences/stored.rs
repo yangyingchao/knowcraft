@@ -50,11 +50,12 @@ pub(in crate::ui) const SEARCH_ENTRY_LIMIT_CHOICES: [(&str, u32); 5] = [
     ("No limit", 0),
 ];
 
-/// A blank family keeps the bundled default rather than naming no font.
-pub(super) fn normalized_font_family(family: Option<String>) -> Option<String> {
-    family
-        .map(|family| family.trim().to_owned())
-        .filter(|family| !family.is_empty())
+/// Text preferences treat a blank value as unset: a blank font family keeps the
+/// bundled default, and a blank editor command falls back to the environment.
+pub(super) fn normalized_optional_text(text: Option<String>) -> Option<String> {
+    text
+        .map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
 }
 
 /// Unlisted limits round up to the next choice; 0 and anything past the largest
@@ -125,6 +126,7 @@ impl Preferences {
         self.icons_thumbnail_size = self
             .icons_thumbnail_size
             .clamp(MIN_ICONS_THUMBNAIL_SIZE, MAX_ICONS_THUMBNAIL_SIZE);
-        self.interface_font = normalized_font_family(self.interface_font.take());
+        self.interface_font = normalized_optional_text(self.interface_font.take());
+        self.external_editor = normalized_optional_text(self.external_editor.take());
     }
 }

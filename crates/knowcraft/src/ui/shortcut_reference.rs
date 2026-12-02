@@ -602,6 +602,7 @@ const DEFAULT_TOOLS: &[Shortcut] = &[
         "Move the active tab left / right",
     ),
     SELECT_TAB,
+    row(One(EDITOR.shown()), "Open in the editor"),
     row(One(TERMINAL.shown()), "Open a terminal"),
     row(One(TERMINAL_EXTERNAL.shown()), "Open a terminal window"),
     row(One(FILE_MANAGER.shown()), "Open a file manager"),

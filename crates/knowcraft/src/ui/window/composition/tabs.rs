@@ -148,6 +148,7 @@ impl TabWindow {
                 "search",
                 "jump-folder",
                 "refresh",
+                "open-in-editor",
                 "open-terminal",
                 "open-terminal-external",
                 "toggle-arrow-scope",

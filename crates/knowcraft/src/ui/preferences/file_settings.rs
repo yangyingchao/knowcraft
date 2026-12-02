@@ -179,6 +179,19 @@ impl PreferenceManager {
         self.save_preferences();
     }
 
+    /// The editor command the user set; `None` falls back to `$EDITOR`/`$VISUAL`.
+    pub fn external_editor(&self) -> Option<String> {
+        self.preferences.borrow().external_editor.clone()
+    }
+
+    pub fn set_external_editor(&self, editor: Option<String>) {
+        if self.external_editor() == editor {
+            return;
+        }
+        self.preferences.borrow_mut().external_editor = editor;
+        self.save_preferences();
+    }
+
     pub fn date_format(&self) -> crate::util::DateFormat {
         crate::util::DateFormat::parse(&self.preferences.borrow().date_format)
     }

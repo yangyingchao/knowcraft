@@ -46,9 +46,10 @@ type KeyResult = Option<Propagation>;
 
 /// Window actions that run once every other stage yields the key, wherever
 /// the active table binds them.
-const WINDOW_ACTIONS: [(Command, &str); 7] = [
+const WINDOW_ACTIONS: [(Command, &str); 8] = [
     (SEARCH, "search"),
     (JUMP_TO_FOLDER, "jump-folder"),
+    (EDITOR, "open-in-editor"),
     (TERMINAL, "open-terminal"),
     (TERMINAL_EXTERNAL, "open-terminal-external"),
     (FILE_MANAGER, "open-file-manager"),

@@ -200,11 +200,12 @@ fn control_digits_select_each_browser_presentation() {
 
 // The two terminal rows come last: the embedded pane keeps the keys once it is
 // open, so a later window accelerator would be the shell's, not the window's.
-const WINDOW_SHORTCUTS: [(Key, ModifierType, &str); 6] = [
+const WINDOW_SHORTCUTS: [(Key, ModifierType, &str); 7] = [
     (Key::k, CONTROL, "search"),
     (Key::K, CONTROL.union(SHIFT), "jump-folder"),
     (Key::F5, NONE, "refresh"),
     (Key::backslash, CONTROL, "toggle-arrow-scope"),
+    (Key::F3, NONE, "open-in-editor"),
     (Key::F4, NONE, "open-terminal"),
     (Key::F4, SHIFT, "open-terminal-external"),
 ];

@@ -175,6 +175,7 @@
   "External Terminal": "外置终端",
   "List the back history (also right-click or hold)": "列出后退历史（也可右键单击或长按）",
   "Open a terminal window": "打开终端窗口",
+  "Open in the editor": "在编辑器中打开",
   "Right-click, hold, or press %{keys} to list the back history": "右键单击、长按或按 %{keys} 列出后退历史",
   "Broken symbolic links cannot be opened with an application": "无法用应用打开失效的符号链接",
   "Cairo avoids text artifacts on some displays. Restart to apply changes; GSK_RENDERER overrides this choice.": "在某些显示器上，Cairo 可避免文字显示异常。重启后生效；GSK_RENDERER 会覆盖此选项。",

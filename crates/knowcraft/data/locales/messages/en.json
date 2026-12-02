@@ -175,6 +175,7 @@
   "External Terminal": "External Terminal",
   "List the back history (also right-click or hold)": "List the back history (also right-click or hold)",
   "Open a terminal window": "Open a terminal window",
+  "Open in the editor": "在编辑器中打开",
   "Right-click, hold, or press %{keys} to list the back history": "Right-click, hold, or press %{keys} to list the back history",
   "Broken symbolic links cannot be opened with an application": "Broken symbolic links cannot be opened with an application",
   "Cairo avoids text artifacts on some displays. Restart to apply changes; GSK_RENDERER overrides this choice.": "Cairo avoids text artifacts on some displays. Restart to apply changes; GSK_RENDERER overrides this choice.",

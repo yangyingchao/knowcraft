@@ -79,3 +79,25 @@ fn opening_a_file_as_administrator_explains_instead_of_launching() {
         },
     );
 }
+
+#[test]
+fn editor_argv_keeps_the_commands_own_words_and_appends_the_paths() {
+    let argv = editor_argv(
+        "emacsclient -c",
+        &[PathBuf::from("/tmp/a b.txt"), PathBuf::from("/tmp/c")],
+    )
+    .expect("editor argv");
+    let shown: Vec<String> = argv
+        .iter()
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(shown, ["emacsclient", "-c", "/tmp/a b.txt", "/tmp/c"]);
+    assert!(matches!(
+        editor_argv("   ", &[]),
+        Err(EditorCommandError::Missing)
+    ));
+    assert!(matches!(
+        editor_argv("emacsclient \"", &[]),
+        Err(EditorCommandError::Unparsable)
+    ));
+}

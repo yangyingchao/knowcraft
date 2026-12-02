@@ -11,7 +11,7 @@ use crate::{
     sandbox::MediaPreviewBackend,
     services::CrossVolumeDropStrategy,
     ui::{
-        controls::{menu_option, number_stepper},
+        controls::{form_entry, menu_option, number_stepper},
         preferences::PreferenceManager,
     },
 };
@@ -298,6 +298,7 @@ fn append_browsing_options(content: &gtk::Box, manager: &Rc<PreferenceManager>) 
         append_preference_switch(&browsing, manager, switch);
     }
     append_folder_view_options(&browsing, manager);
+    append_external_editor_option(&browsing, manager);
     let search = super::settings_group(content, "SEARCH & FILTERING");
     for switch in [
         PreferenceSwitch {
@@ -318,6 +319,34 @@ fn append_browsing_options(content: &gtk::Box, manager: &Rc<PreferenceManager>) 
     append_search_limit_options(&search, manager);
     append_search_exclusions_option(&search, manager);
     append_index_exclusions_option(&search);
+}
+
+/// The editor F3 starts: a command line, run as typed with the selected paths.
+fn append_external_editor_option(content: &gtk::Box, manager: &Rc<PreferenceManager>) {
+    let entry = form_entry();
+    entry.set_valign(gtk::Align::Center);
+    crate::ui::accessibility::set_label(&entry, &crate::i18n::tr("External editor"));
+    manager.bind_preference(&entry, PreferenceManager::external_editor, |widget, value| {
+        let Some(entry) = widget.downcast_ref::<gtk::Entry>() else {
+            return;
+        };
+        let text = value.unwrap_or_default();
+        // Writing the same text back would move the caret to the end.
+        if entry.text().as_str() != text {
+            entry.set_text(&text);
+        }
+    });
+    let manager = manager.clone();
+    entry.connect_changed(move |entry| {
+        let text = entry.text().to_string();
+        manager.set_external_editor((!text.trim().is_empty()).then_some(text));
+    });
+    content.append(&super::control_row(
+        "External editor",
+        "Command that opens the selected items, such as “emacsclient -c”. \
+         Leave empty to use $EDITOR or $VISUAL.",
+        &entry,
+    ));
 }
 
 fn append_folder_view_options(content: &gtk::Box, manager: &Rc<PreferenceManager>) {

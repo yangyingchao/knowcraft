@@ -50,6 +50,7 @@ impl Default for Preferences {
             icons_thumbnail_size: default_icons_thumbnail_size(),
             cross_volume_drop_strategy: default_cross_volume_drop_strategy(),
             open_folder_after_drop: false,
+            external_editor: None,
             date_format: default_date_format(),
             restore_tabs: true,
             remember_folder_views: true,
