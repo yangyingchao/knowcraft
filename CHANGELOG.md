@@ -3,11 +3,16 @@
 ## [Unreleased]
 
 ### Added
-- 新增 F3 用外部编辑器打开选中项，编辑器命令在设置页配置，留空回退 $EDITOR / $VISUAL
-
 ### Changed
 ### Fixed
-- 修复保存的网页里重复打开的省略元素让跳过状态解不开，嵌套 `<head>` 的页面预览提示无可用内容
+
+## [v0.5.6] - 2026-12-02
+
+### Added
+- 新增 F3 用外部编辑器打开选中项，编辑器命令在设置页配置，留空回退 $EDITOR / $VISUAL (185306e)
+
+### Fixed
+- 修复保存的网页里重复打开的省略元素让跳过状态解不开，嵌套 `<head>` 的页面预览提示无可用内容 (631229e)
 
 
 ## [v0.5.5] - 2026-12-02
@@ -122,7 +127,8 @@
 - 统一 settings.toml：core 字段留顶层，GUI 偏好移入 [gui] (0c71eaa)
 - 库外文件删除改走系统回收站 (d9718de)
 
-[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.5...HEAD
+[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.6...HEAD
+[v0.5.6]: https://github.com/yangyingchao/knowcraft/compare/v0.5.5...v0.5.6
 [v0.5.5]: https://github.com/yangyingchao/knowcraft/compare/v0.5.4...v0.5.5
 [v0.5.4]: https://github.com/yangyingchao/knowcraft/compare/v0.5.3...v0.5.4
 [v0.5.3]: https://github.com/yangyingchao/knowcraft/compare/v0.5.2...v0.5.3
