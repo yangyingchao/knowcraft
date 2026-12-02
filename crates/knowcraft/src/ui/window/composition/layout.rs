@@ -3,6 +3,7 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    time::Duration,
 };
 
 use gtk::{gdk, glib, prelude::*};
@@ -341,6 +342,48 @@ fn bind_knowledge_handlers(
             );
         }),
     );
+
+    // 空闲补索引的进度：轮询 knowledge 的快照，逐篇提示并在结束时刷新列表。
+    let idle_browser = browser.clone();
+    let idle_overlay = browser.overlay();
+    let idle_done = Rc::new(Cell::new(0usize));
+    glib::timeout_add_local(Duration::from_millis(500), move || {
+        match crate::knowledge::poll_index_progress() {
+            Some(crate::knowledge::IndexProgress::Running { done, total, path }) => {
+                if done != idle_done.get() {
+                    idle_done.set(done);
+                    let name = path
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let text = rust_i18n::t!(
+                        "Indexing %{done}/%{total}: %{name}",
+                        done = done,
+                        total = total,
+                        name = name
+                    )
+                    .into_owned();
+                    crate::ui::notice::show_status(&idle_overlay, &text, Duration::from_secs(3));
+                }
+            }
+            Some(crate::knowledge::IndexProgress::Finished { indexed, failed }) => {
+                let text = if failed == 0 {
+                    rust_i18n::t!("Indexed %{count} files", count = indexed).into_owned()
+                } else {
+                    rust_i18n::t!(
+                        "Indexed %{ok} files, %{failed} failed",
+                        ok = indexed,
+                        failed = failed
+                    )
+                    .into_owned()
+                };
+                crate::ui::notice::show_status(&idle_overlay, &text, Duration::from_secs(3));
+                idle_browser.refresh();
+            }
+            None => {}
+        }
+        glib::ControlFlow::Continue
+    });
 }
 
 fn bind_pin_handlers(browser: &BrowserView, sidebar: &SidebarView) {

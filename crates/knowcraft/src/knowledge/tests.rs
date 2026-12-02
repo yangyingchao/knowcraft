@@ -15,7 +15,7 @@ fn warm_index_registers_and_indexes_new_files() {
     let (dir, knowledge) = fixture("warm");
     std::fs::write(dir.join("inbox").join("note.md"), "知识管理工作台全文检索")
         .expect("write note");
-    let report = warm_index(&knowledge);
+    let report = warm_index(&knowledge, &mut |_, _, _| {});
     assert_eq!(report.registered, 1);
     assert_eq!(report.indexed, 1);
     assert!(
@@ -25,7 +25,7 @@ fn warm_index_registers_and_indexes_new_files() {
             .any(|hit| hit.title == "note.md")
     );
 
-    let again = warm_index(&knowledge);
+    let again = warm_index(&knowledge, &mut |_, _, _| {});
     assert_eq!(again.registered, 0, "第二次运行不应重复登记");
 }
 

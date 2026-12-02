@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- 空闲补索引在状态栏逐篇显示进度，结束时给出已索引与失败的条数
+
 ### Changed
 ### Fixed
 

@@ -629,7 +629,12 @@ enum RegisterKind {
 }
 
 /// Registers files found in the knowledge folders and indexes whatever is new or changed.
-pub(crate) fn warm_index(knowledge: &Knowledge) -> WarmReport {
+///
+/// `on_progress` 逐篇回报（已完成数、总数、刚处理完的路径），供 UI 显示补索引进度。
+pub(crate) fn warm_index(
+    knowledge: &Knowledge,
+    on_progress: &mut dyn FnMut(usize, usize, &Path),
+) -> WarmReport {
     let mut report = WarmReport::default();
     for (folder, inbox) in FOLDERS {
         let root = knowledge.data_dir.join(folder);
@@ -656,9 +661,21 @@ pub(crate) fn warm_index(knowledge: &Knowledge) -> WarmReport {
         knowledge.data_dir.clone(),
         knowledge.write_lock.clone(),
     );
-    match maintenance.run(
-        knowcraft_core::index_maintenance::IndexRequest::Incremental {
-            scope: knowcraft_core::index_maintenance::IndexScope::All,
+    use knowcraft_core::index_maintenance::{IndexEvent, IndexRequest, IndexScope};
+
+    let mut total = 0usize;
+    let mut done = 0usize;
+    match maintenance.run_with_progress(
+        IndexRequest::Incremental {
+            scope: IndexScope::All,
+        },
+        |event| match event {
+            IndexEvent::Begin { total: count } => total = count,
+            IndexEvent::Finished { path, ok: _ } => {
+                done += 1;
+                on_progress(done, total, &path);
+            }
+            IndexEvent::Done(_) => {}
         },
     ) {
         Ok(indexed) => {
@@ -769,6 +786,43 @@ thread_local! {
 /// 空闲补索引线程是否在跑：并发请求直接丢掉。
 static INDEX_PASS_RUNNING: AtomicBool = AtomicBool::new(false);
 
+/// 空闲补索引在 UI 上的进度快照。
+#[derive(Clone)]
+pub(crate) enum IndexProgress {
+    /// 逐篇进度：已完成数、总数、刚处理完的文件。
+    Running {
+        done: usize,
+        total: usize,
+        path: PathBuf,
+    },
+    /// 结束摘要。
+    Finished {
+        indexed: usize,
+        failed: usize,
+    },
+}
+
+/// 最近一次空闲补索引的进度。
+static INDEX_PROGRESS: Mutex<Option<IndexProgress>> = Mutex::new(None);
+
+/// UI 轮询入口：进行中的进度每次返回，结束摘要只返回一次。
+pub(crate) fn poll_index_progress() -> Option<IndexProgress> {
+    let mut slot = INDEX_PROGRESS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    match slot.as_ref() {
+        Some(IndexProgress::Running { .. }) => slot.clone(),
+        Some(IndexProgress::Finished { .. }) => slot.take(),
+        None => None,
+    }
+}
+
+fn set_index_progress(progress: Option<IndexProgress>) {
+    *INDEX_PROGRESS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = progress;
+}
+
 /// 登记类动作（导入、新建、移动）完成后安排一次空闲补索引；可从任意线程调用。
 pub(crate) fn request_idle_index() {
     glib::MainContext::default().invoke(schedule_idle_index);
@@ -807,9 +861,20 @@ fn spawn_index_pass() {
         INDEX_PASS_RUNNING.store(false, Ordering::Relaxed);
         return;
     };
+    set_index_progress(None);
     std::thread::spawn(move || {
-        let report = warm_index(knowledge);
+        let report = warm_index(knowledge, &mut |done, total, path| {
+            set_index_progress(Some(IndexProgress::Running {
+                done,
+                total,
+                path: path.to_path_buf(),
+            }));
+        });
         INDEX_PASS_RUNNING.store(false, Ordering::Relaxed);
+        set_index_progress(Some(IndexProgress::Finished {
+            indexed: report.indexed,
+            failed: report.failed,
+        }));
         tracing::debug!(
             registered = report.registered,
             indexed = report.indexed,
