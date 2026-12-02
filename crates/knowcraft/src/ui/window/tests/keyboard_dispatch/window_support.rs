@@ -54,21 +54,6 @@ pub(super) fn default_recorder_app(mime_type: &str, output: &std::path::Path) {
     std::fs::write(&associations, list).expect("default application");
 }
 
-pub(super) fn child_commands() -> Vec<String> {
-    let output = std::process::Command::new("ps")
-        .args(["--ppid", &std::process::id().to_string(), "-o", "comm="])
-        .output()
-        .expect("ps lists child processes");
-    let mut commands = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(str::trim)
-        .filter(|command| !command.is_empty() && *command != "ps")
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    commands.sort();
-    commands
-}
-
 pub(super) fn composed_window() -> (
     gtk::ApplicationWindow,
     super::super::super::composition::WindowContent,

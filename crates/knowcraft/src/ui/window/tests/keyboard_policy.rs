@@ -198,12 +198,15 @@ fn control_digits_select_each_browser_presentation() {
     assert_eq!(browser_mode_for_digit(&press(Key::_1, NONE)), None);
 }
 
-const WINDOW_SHORTCUTS: [(Key, ModifierType, &str); 5] = [
+// The two terminal rows come last: the embedded pane keeps the keys once it is
+// open, so a later window accelerator would be the shell's, not the window's.
+const WINDOW_SHORTCUTS: [(Key, ModifierType, &str); 6] = [
     (Key::k, CONTROL, "search"),
     (Key::K, CONTROL.union(SHIFT), "jump-folder"),
-    (Key::F4, NONE, "open-terminal"),
     (Key::F5, NONE, "refresh"),
     (Key::backslash, CONTROL, "toggle-arrow-scope"),
+    (Key::F4, NONE, "open-terminal"),
+    (Key::F4, SHIFT, "open-terminal-external"),
 ];
 
 #[test]

@@ -17,6 +17,7 @@ use crate::{
         preview::PreviewDrawer,
         shortcut_footer::ShortcutFooter,
         sidebar_toggle::{SidebarMode, SidebarToggle},
+        terminal::TerminalPane,
     },
 };
 
@@ -216,6 +217,7 @@ pub(super) fn browser_layout(
     browser: &BrowserView,
     preview: &PreviewDrawer,
     sidebar: &SidebarView,
+    terminal: &TerminalPane,
     header: &Header,
     preferences: &Rc<PreferenceManager>,
 ) -> gtk::Box {
@@ -227,6 +229,7 @@ pub(super) fn browser_layout(
         sidebar,
         &header.sidebar_toggle,
         preview,
+        terminal,
         preferences,
     );
     let preview_split = gtk::Paned::new(gtk::Orientation::Horizontal);
@@ -366,6 +369,7 @@ fn browser_split(
     sidebar: &SidebarView,
     toggle: &SidebarToggle,
     preview: &PreviewDrawer,
+    terminal: &TerminalPane,
     preferences: &Rc<PreferenceManager>,
 ) -> gtk::Paned {
     let content = gtk::Paned::new(gtk::Orientation::Horizontal);
@@ -383,7 +387,20 @@ fn browser_split(
         OriginClick::ClearsSelection,
     );
     content.set_start_child(Some(&sidebar.widget));
-    content.set_end_child(Some(&browser.widget()));
+    // The file list keeps the terminal under it; the pane parks below the split
+    // while it is closed, so the list takes the whole column.
+    let view = gtk::Paned::new(gtk::Orientation::Vertical);
+    view.add_css_class("terminal-split");
+    view.set_wide_handle(true);
+    view.set_resize_start_child(true);
+    view.set_resize_end_child(false);
+    view.set_shrink_start_child(false);
+    view.set_shrink_end_child(true);
+    view.set_vexpand(true);
+    view.set_position(i32::MAX);
+    view.set_start_child(Some(&browser.widget()));
+    terminal.attach_split(&view, browser);
+    content.set_end_child(Some(&view));
     bind_sidebar_toggle(&content, sidebar, toggle, preview);
     bind_sidebar_modes(sidebar, toggle, preferences);
     super::super::bind_sidebar_text_size(&content, sidebar);

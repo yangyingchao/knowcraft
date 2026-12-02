@@ -149,6 +149,7 @@ impl TabWindow {
                 "jump-folder",
                 "refresh",
                 "open-terminal",
+                "open-terminal-external",
                 "toggle-arrow-scope",
                 "new-tab",
                 "close-tab",
@@ -336,6 +337,7 @@ impl TabWindow {
                 content.browser.widget(),
                 content.sidebar.widget.clone(),
                 content.preview.widget(),
+                content.terminal.widget(),
             ];
             *previous.focus.borrow_mut() = gtk::prelude::RootExt::focus(&window)
                 .filter(|widget| panes.iter().any(|pane| widget.is_ancestor(pane)))

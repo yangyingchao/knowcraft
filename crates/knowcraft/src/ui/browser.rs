@@ -158,6 +158,9 @@ pub(crate) enum ImportKind {
 }
 /// Rebuilds the search index for one knowledge file.
 type ReindexHandler = Rc<dyn Fn(std::path::PathBuf)>;
+/// Shows or hides the embedded terminal pane, which the window layer owns; the
+/// location starts the shell when the pane has none yet.
+type TerminalToggle = Rc<dyn Fn(Option<Location>)>;
 type PreparingTransfer = (
     transfer::Preparing,
     gio::Cancellable,
@@ -301,6 +304,7 @@ pub(super) struct ViewState {
     import_handler: RefCell<Option<ImportHandler>>,
     import_paths_handler: RefCell<Option<ImportPathsHandler>>,
     reindex_handler: RefCell<Option<ReindexHandler>>,
+    terminal_toggle: RefCell<Option<TerminalToggle>>,
     search_selection_handlers: RefCell<Vec<Rc<dyn Fn()>>>,
     pending_select: RefCell<Vec<String>>,
     pending_properties: RefCell<Option<Location>>,
@@ -517,6 +521,12 @@ impl BrowserView {
             .import_paths_handler
             .replace(Some(import_paths_handler));
         self.state.reindex_handler.replace(Some(reindex_handler));
+    }
+
+    /// Injects the embedded terminal's toggle; the pane lives in the window
+    /// layer, so the browser only forwards its own F4 to it.
+    pub(super) fn set_terminal_toggle(&self, toggle: TerminalToggle) {
+        self.state.terminal_toggle.replace(Some(toggle));
     }
 
     pub fn set_operation_provider(&self, provider: Rc<dyn OperationProvider>) {

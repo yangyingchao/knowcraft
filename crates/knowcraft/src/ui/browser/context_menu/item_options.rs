@@ -115,6 +115,32 @@ impl ItemHeader {
     }
 }
 
+/// "Open in Terminal" with its panel and external-window entries.
+pub(super) struct TerminalRow {
+    pub(super) row: gtk::Box,
+    pub(super) panel: gtk::Button,
+    pub(super) external: gtk::Button,
+}
+
+impl TerminalRow {
+    pub(super) fn build() -> Self {
+        let header = item_context_option(icons::TERMINAL, "Open in Terminal", ContextHint::None);
+        let panel =
+            item_context_option(icons::TERMINAL, "Built-in Terminal", ContextHint::Terminal);
+        let external = item_context_option(
+            icons::EXTERNAL_LINK,
+            "External Terminal",
+            ContextHint::TerminalExternal,
+        );
+        let row = submenu_row(&header, [&panel, &external]);
+        Self {
+            row,
+            panel,
+            external,
+        }
+    }
+}
+
 /// The opening rows shown above the clipboard rows for a single item.
 pub(super) struct SingleOpenOptions {
     pub(super) container: gtk::Box,
@@ -125,7 +151,7 @@ pub(super) struct SingleOpenOptions {
     pub(super) preview: gtk::Button,
     pub(super) open_file_location: gtk::Button,
     pub(super) run: gtk::Button,
-    pub(super) open_terminal: gtk::Button,
+    pub(super) terminal: TerminalRow,
     pub(super) open_in: OpenInRow,
     pub(super) restore: gtk::Button,
     pub(super) remove_from_recent: gtk::Button,
@@ -172,11 +198,7 @@ impl SingleOpenOptions {
                 ContextHint::None,
             ),
             run: item_context_option(icons::PLAY, "Run", ContextHint::None),
-            open_terminal: item_context_option(
-                icons::TERMINAL,
-                "Open in Terminal",
-                ContextHint::Terminal,
-            ),
+            terminal: TerminalRow::build(),
             open_in: OpenInRow::build(),
             restore: restore_option("Restore", in_trash),
             remove_from_recent: remove_from_recent_option(in_recent),
@@ -197,7 +219,7 @@ impl SingleOpenOptions {
                 options.preview.upcast_ref(),
                 options.open_file_location.upcast_ref(),
                 options.run.upcast_ref(),
-                options.open_terminal.upcast_ref(),
+                options.terminal.row.upcast_ref(),
                 options.open_in.row.upcast_ref(),
                 options.restore.upcast_ref(),
                 options.remove_from_recent.upcast_ref(),

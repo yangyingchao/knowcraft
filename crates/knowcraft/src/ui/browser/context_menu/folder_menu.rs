@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+use super::item_options::TerminalRow;
 use super::open_with::prepare_folder_open_with;
 use super::options::{context_menu_option, context_menu_toggle_option};
 use super::{actions, bind_column_context_owner, focus_context_column};
@@ -33,7 +34,7 @@ struct FolderMenuOptions {
     new_folder: gtk::Button,
     new_file: gtk::Button,
     open_with: gtk::Button,
-    open_terminal: gtk::Button,
+    terminal: TerminalRow,
     paste: gtk::Button,
     select_all: gtk::Button,
     refresh: gtk::Button,
@@ -65,11 +66,7 @@ impl FolderMenuOptions {
             ),
             new_file: context_menu_option(icons::FILE_PLUS, "New File", ContextHint::None),
             open_with: context_menu_option(icons::APP_WINDOW, "Open With…", ContextHint::None),
-            open_terminal: context_menu_option(
-                icons::TERMINAL,
-                "Open in Terminal",
-                ContextHint::Terminal,
-            ),
+            terminal: TerminalRow::build(),
             paste: context_menu_option(icons::CLIPBOARD_PASTE, "Paste", ContextHint::Paste),
             select_all: context_menu_option(
                 icons::LIST_CHECKS,
@@ -97,7 +94,7 @@ impl FolderMenuOptions {
         self.new_file.set_visible(directory_actions);
         self.open_with
             .set_visible(directory_actions && !location.is_administrator());
-        self.open_terminal.set_visible(directory_actions);
+        self.terminal.row.set_visible(directory_actions);
         self.paste.set_visible(directory_actions);
         self.properties.set_visible(!location.is_recent_location());
     }
@@ -109,7 +106,7 @@ impl FolderMenuOptions {
         self.content
             .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         self.content.append(&self.open_with);
-        self.content.append(&self.open_terminal);
+        self.content.append(&self.terminal.row);
         self.content.set_visible(self.directory_actions);
         self.remaining.append(&self.select_all);
         self.remaining.append(&self.refresh);
@@ -210,7 +207,10 @@ impl FolderMenu {
         self.on_click(&options.open_with, move |state, menu| {
             open_folder_with(state, &menu.location, &history);
         });
-        self.on_click(&options.open_terminal, |state, menu| {
+        self.on_click(&options.terminal.panel, |state, menu| {
+            state.open_terminal_panel(&menu.location);
+        });
+        self.on_click(&options.terminal.external, |state, menu| {
             launch_terminal(&menu.location, &state.overlay);
         });
     }
@@ -299,9 +299,9 @@ pub(in crate::ui) fn install_folder_context_menu(
     let open_at: Rc<dyn Fn(f64, f64)> = Rc::new(move |x: f64, y: f64| {
         options.paste.set_sensitive(clipboard_has_pasteable());
         options.select_all.set_sensitive(has_entries());
-        options
-            .open_terminal
-            .set_sensitive(can_open_terminal(&menu.location));
+        let terminal_available = can_open_terminal(&menu.location);
+        options.terminal.panel.set_sensitive(terminal_available);
+        options.terminal.external.set_sensitive(terminal_available);
         if options.directory_actions {
             prepare_folder_open_with(
                 &options.open_with,

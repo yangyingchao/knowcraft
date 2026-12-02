@@ -62,6 +62,7 @@ mermaid-svg = "0.7.0"
 quick-xml = "0.41.0"
 pangocairo = "0.22.0"
 pdfcraft-render = { path = "../vendor/pdfcraft/crates/render" }
+pty-process = "0.5.4"
 wordcraft-doc = { path = "../vendor/wordcraft/crates/doc" }
 wordcraft-docbin = { path = "../vendor/wordcraft/crates/docbin" }
 wordcraft-docx = { path = "../vendor/wordcraft/crates/docx" }
@@ -87,6 +88,7 @@ unicode-normalization = "0.1.25"
 # The update downloader implements `ureq::unversioned` transport traits, which
 # may change in a minor release.
 ureq = { version = "~3.4", features = ["json"] }
+vt100 = "0.18"
 zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }
 zstd = "0.14.3"
 zip = "9.0.4"

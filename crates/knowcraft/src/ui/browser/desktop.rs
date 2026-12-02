@@ -3,6 +3,7 @@
 use crate::adapters::{CONTENT_TYPE_ATTRIBUTES, content_type_of, gio_file_for_location};
 use crate::app::Browser;
 use crate::model::{FileEntry, Location};
+use crate::ui::browser::ViewState;
 use crate::ui::browser::paths::is_trash_location;
 use crate::ui::controls::{
     ModalTone, focus_button, message_dialog_description, message_dialog_layout,
@@ -359,6 +360,19 @@ fn exit_prompt_format() -> String {
 
 pub(super) fn can_open_terminal(location: &Location) -> bool {
     location.native_path().is_some() && !is_trash_location(location)
+}
+
+impl ViewState {
+    /// The embedded terminal below the listing: shows the pane and starts its
+    /// shell in `location` when it has none yet. A view the window layer gave no
+    /// pane falls back to the emulator on PATH.
+    pub(super) fn open_terminal_panel(&self, location: &Location) {
+        let toggle = self.terminal_toggle.borrow().as_ref().cloned();
+        match toggle {
+            Some(toggle) => toggle(Some(location.clone())),
+            None => launch_terminal(location, &self.overlay),
+        }
+    }
 }
 
 pub(super) fn selected_terminal_location(entries: &[FileEntry]) -> Option<Location> {

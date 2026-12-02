@@ -4,8 +4,10 @@ use std::{cell::RefCell, rc::Rc};
 
 use gtk::{gio, prelude::*};
 
+use crate::model::Location;
 use crate::ui::{
     blur::BlurBin, browser::BrowserView, preferences::PreferenceManager, preview::PreviewDrawer,
+    terminal::TerminalPane,
 };
 
 use super::{SidebarView, TypeToSearch, keyboard};
@@ -23,6 +25,8 @@ pub(super) struct WindowContent {
     pub(super) browser: BrowserView,
     pub(super) sidebar: SidebarView,
     preview: PreviewDrawer,
+    /// The embedded terminal below the file list; one per tab.
+    terminal: TerminalPane,
     header: layout::Header,
     overlay: gtk::Overlay,
     blurred_root: BlurBin,
@@ -40,7 +44,19 @@ impl WindowContent {
         let preview = layout::preview(&browser, preferences);
         let header = layout::Header::new(window, &browser, preferences);
         let sidebar = super::build_sidebar(browser.clone(), preferences.clone(), false);
-        let root = layout::browser_layout(&browser, &preview, &sidebar, &header, preferences);
+        let terminal = TerminalPane::new();
+        let toggling_terminal = terminal.clone();
+        browser.set_terminal_toggle(Rc::new(move |location: Option<Location>| {
+            toggling_terminal.open_at(location.as_ref().and_then(Location::native_path));
+        }));
+        let root = layout::browser_layout(
+            &browser,
+            &preview,
+            &sidebar,
+            &terminal,
+            &header,
+            preferences,
+        );
         let footer = layout::FooterBinding::new(window, &root, &browser, preferences);
         input::install_mouse_history(&root, &browser);
         crate::ui::scrolling::install_autoscroll_stop(&root);
@@ -52,6 +68,7 @@ impl WindowContent {
             browser,
             sidebar,
             preview,
+            terminal,
             header,
             overlay,
             blurred_root,
@@ -158,6 +175,11 @@ impl WindowContent {
         &self.overlay
     }
 
+    #[cfg(test)]
+    pub(super) fn terminal_is_open(&self) -> bool {
+        self.terminal.is_open()
+    }
+
     /// gtk_window_destroy() unrealizes a window but frees it only with its last
     /// reference, which its own closures can hold, so cleanup cannot wait for
     /// the destroy signal.
@@ -175,6 +197,8 @@ impl WindowContent {
     }
 
     fn dispose(&self) {
+        // The tab's shell hangs up with the tab, whatever the pane was showing.
+        self.terminal.shutdown();
         for controller in self.key_controllers.take() {
             if let Some(widget) = controller.widget() {
                 widget.remove_controller(&controller);
@@ -239,6 +263,17 @@ fn install_browser_actions(
     add_guarded_window_action(window, actions, "open-terminal", browser, None, move || {
         terminal_view.open_terminal();
     });
+    let external_terminal_view = browser.clone();
+    add_guarded_window_action(
+        window,
+        actions,
+        "open-terminal-external",
+        browser,
+        None,
+        move || {
+            external_terminal_view.open_external_terminal();
+        },
+    );
     let file_manager_view = browser.clone();
     add_guarded_window_action(
         window,

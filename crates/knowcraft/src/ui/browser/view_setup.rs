@@ -418,6 +418,7 @@ fn new_view_state(parts: StateParts) -> Rc<ViewState> {
         import_handler: RefCell::new(None),
         import_paths_handler: RefCell::new(None),
         reindex_handler: RefCell::new(None),
+        terminal_toggle: RefCell::new(None),
         search_selection_handlers: RefCell::new(Vec::new()),
         pending_select: RefCell::new(Vec::new()),
         pending_properties: RefCell::new(None),

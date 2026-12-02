@@ -565,14 +565,20 @@ impl WindowAccelerator {
         match self {
             Self::Search | Self::FolderJump => after.palette_open != before.palette_open,
             Self::Refresh => after.reloads != before.reloads,
-            Self::Terminal => after.children != before.children,
+            // The terminal action shows or hides the embedded pane, which takes
+            // the keys until it is closed again.
+            Self::Terminal => after.terminal_open != before.terminal_open,
             Self::ArrowScope => after.arrows_scoped != before.arrows_scoped,
         }
     }
 
-    /// Running the action again undoes it: the palette closes, the preference flips back.
+    /// Running the action again undoes it: the palette closes, the preference
+    /// flips back, the terminal pane closes.
     fn toggles(self) -> bool {
-        matches!(self, Self::Search | Self::FolderJump | Self::ArrowScope)
+        matches!(
+            self,
+            Self::Search | Self::FolderJump | Self::ArrowScope | Self::Terminal
+        )
     }
 }
 
@@ -581,7 +587,7 @@ struct AcceleratorEffects {
     palette_open: bool,
     reloads: usize,
     arrows_scoped: bool,
-    children: Vec<String>,
+    terminal_open: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -593,8 +599,7 @@ enum InputOwner {
 #[test]
 fn window_accelerator_actions_yield_to_modals_and_inline_edits() {
     const NAME: &str = "ui::window::tests::keyboard_dispatch::overlay_focus::window_accelerator_actions_yield_to_modals_and_inline_edits";
-    // `sleep` stands in for the terminal so win.open-terminal shows up as a child process.
-    crate::test_support::gtk_test_with_env(NAME, [("TERMINAL", "sleep 5")], || {
+    crate::test_support::gtk_test(NAME, || {
         let fixture = ComposedFolder::open();
         let browser = &fixture.content.browser;
         let preferences = PreferenceManager::shared();
@@ -614,7 +619,7 @@ fn window_accelerator_actions_yield_to_modals_and_inline_edits() {
                 .is_some_and(|layer| layer.is_visible()),
             reloads: reloads.get(),
             arrows_scoped: preferences.arrow_navigation_scoped(),
-            children: child_commands(),
+            terminal_open: fixture.content.terminal_is_open(),
         };
         let activate = |accelerator: WindowAccelerator| {
             let action = accelerator.action();

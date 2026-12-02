@@ -240,7 +240,20 @@ impl BrowserView {
         })
     }
 
+    /// F4 shows or hides the embedded terminal. The pane belongs to the window
+    /// layer, which injects its toggle; a view without one still opens the
+    /// terminal emulator on PATH, as the folder menus do.
     pub fn open_terminal(&self) {
+        let toggle = self.state.terminal_toggle.borrow().as_ref().cloned();
+        if let Some(toggle) = toggle {
+            toggle(None);
+            return;
+        }
+        self.open_external_terminal();
+    }
+
+    /// The emulator on PATH, started in the folder the listing acts on.
+    pub fn open_external_terminal(&self) {
         self.state.sync_mode_selection();
         let Some(location) = self.folder_action_location() else {
             return;

@@ -225,7 +225,10 @@ impl ItemMenu {
         self.on_open_with(&single.open_with, lookup, show_open_with);
         self.on_open_with(&multiple.open_with, lookup, show_open_with);
         self.connect_preview(&single.preview);
-        self.on_entry(&single.open_terminal, |state, _, entry| {
+        self.on_entry(&single.terminal.panel, |state, _, entry| {
+            state.open_terminal_panel(&entry.location);
+        });
+        self.on_entry(&single.terminal.external, |state, _, entry| {
             launch_terminal(&entry.location, &state.overlay);
         });
     }
@@ -533,9 +536,10 @@ impl ItemMenuOptions {
             .open_in
             .row
             .set_visible(entries.len() > 1 && entries.iter().any(|entry| entry.is_directory()));
-        single
-            .open_terminal
-            .set_visible(entry.is_directory() && can_open_terminal(&entry.location));
+        let terminal = entry.is_directory() && can_open_terminal(&entry.location);
+        single.terminal.row.set_visible(terminal);
+        single.terminal.panel.set_sensitive(terminal);
+        single.terminal.external.set_sensitive(terminal);
         single
             .open_file_location
             .set_visible(target.shows_file_location(self.in_trash));

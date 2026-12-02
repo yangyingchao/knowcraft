@@ -1041,6 +1041,7 @@ const NAMES: &[(Command, &str)] = &[
     (TAB_MOVE_RIGHT, "Move tab right"),
     (JUMP_TO_FOLDER, "Jump to a folder"),
     (TERMINAL, "Open a terminal"),
+    (TERMINAL_EXTERNAL, "Open a terminal window"),
     (FILE_MANAGER, "Open a file manager"),
     (ARROW_SCOPE, "Keep arrows in the file list on or off"),
     (

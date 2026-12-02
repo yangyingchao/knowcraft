@@ -46,10 +46,11 @@ type KeyResult = Option<Propagation>;
 
 /// Window actions that run once every other stage yields the key, wherever
 /// the active table binds them.
-const WINDOW_ACTIONS: [(Command, &str); 6] = [
+const WINDOW_ACTIONS: [(Command, &str); 7] = [
     (SEARCH, "search"),
     (JUMP_TO_FOLDER, "jump-folder"),
     (TERMINAL, "open-terminal"),
+    (TERMINAL_EXTERNAL, "open-terminal-external"),
     (FILE_MANAGER, "open-file-manager"),
     (REFRESH, "refresh"),
     (ARROW_SCOPE, "toggle-arrow-scope"),
@@ -442,10 +443,16 @@ impl Dispatcher {
     /// Like a GTK accelerator, an enabled action consumes its key even when the
     /// action's guard then declines to run.
     fn window_action(&self, press: &KeyPress) -> Propagation {
-        let Some((_, name)) = WINDOW_ACTIONS
+        let Some((command, name)) = WINDOW_ACTIONS
             .iter()
             .find(|(command, _)| press.is(*command))
         else {
+            return Propagation::Proceed;
+        };
+        // The embedded terminal reads every key of its own but the two that
+        // open terminals, so a window shortcut does not take a shell's control
+        // keys from it.
+        if *command != TERMINAL && *command != TERMINAL_EXTERNAL && self.terminal_has_focus() {
             return Propagation::Proceed;
         };
         match self.window.downcast_ref::<gtk::ApplicationWindow>() {

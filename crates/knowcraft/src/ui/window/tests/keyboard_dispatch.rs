@@ -41,8 +41,7 @@ mod video_clips;
 mod window_support;
 
 use window_support::{
-    child_commands, composed_window, default_recorder_app, press_phase, recorder_app,
-    settings_layer,
+    composed_window, default_recorder_app, press_phase, recorder_app, settings_layer,
 };
 
 use crate::ui::{

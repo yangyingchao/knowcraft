@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- 新增内嵌终端面板，F4 在文件列表下方开合，右键菜单的终端项拆分内嵌与外置，外置终端绑定 Shift+F4
 ### Changed
 ### Fixed
 

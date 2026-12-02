@@ -2684,6 +2684,29 @@ paned > separator {
   background: alpha(@knowcraft_accent, 0.18);
 }
 
+/* The embedded terminal's divider, drawn like the drawer's own. */
+.terminal-split > separator,
+.terminal-split > separator.wide {
+  background: mix(@knowcraft_bg, @knowcraft_border, 0.6);
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  margin: -1px 0 0 0;
+  padding: 0;
+  min-height: 1px;
+}
+
+.terminal-split > separator:hover,
+.terminal-split > separator.resize-hover {
+  background: @knowcraft_accent;
+}
+
+/* The grid paints its own cells; the widget only carries the theme's colors. */
+.terminal-pane {
+  background: @knowcraft_bg;
+  color: @knowcraft_text;
+}
+
 .preview-pane {
   background: @knowcraft_surface;
   color: @knowcraft_text;

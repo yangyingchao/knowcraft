@@ -33,6 +33,9 @@ const WIDTH_SENTINEL: i32 = 16_384;
 struct StoredState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     preview_width: Option<i32>,
+    /// 内嵌终端面板的高度：只是窗口自己产生的值，用户没打开过终端就什么都不写。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    terminal_height: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     browser_list_columns: Option<ListColumns>,
     /// 预览面板底部的相关文献区块是否显示；默认显示，所以只存用户关掉过的状态。
@@ -101,6 +104,26 @@ pub(in crate::ui) fn set_preview_width(width: i32) {
     let changed = update(|state| state.preview_width.replace(width) != Some(width));
     if changed {
         save_key("preview_width");
+    }
+}
+
+/// 内嵌终端面板的最小高度。
+pub(in crate::ui) const TERMINAL_MIN_HEIGHT: i32 = 120;
+/// 内嵌终端面板第一次打开时的高度。
+pub(in crate::ui) const TERMINAL_DEFAULT_HEIGHT: i32 = 240;
+
+/// 内嵌终端面板的高度；比最小值还小的存档值按最小值处理。
+pub(in crate::ui) fn terminal_height() -> i32 {
+    load_once()
+        .terminal_height
+        .unwrap_or(TERMINAL_DEFAULT_HEIGHT)
+        .max(TERMINAL_MIN_HEIGHT)
+}
+
+pub(in crate::ui) fn set_terminal_height(height: i32) {
+    let height = height.max(TERMINAL_MIN_HEIGHT);
+    if update(|state| state.terminal_height.replace(height) != Some(height)) {
+        save_key("terminal_height");
     }
 }
 

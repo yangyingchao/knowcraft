@@ -81,7 +81,8 @@ use stored::{
 };
 pub use text_size::TextSize;
 pub(in crate::ui) use ui_state::{
-    preview_related_documents, preview_width, set_preview_related_documents, set_preview_width,
+    TERMINAL_DEFAULT_HEIGHT, TERMINAL_MIN_HEIGHT, preview_related_documents, preview_width,
+    set_preview_related_documents, set_preview_width, set_terminal_height, terminal_height,
 };
 
 thread_local! {

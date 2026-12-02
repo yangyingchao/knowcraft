@@ -9,6 +9,19 @@ use std::process::{Child, Command, Stdio};
 #[cfg(test)]
 mod tests;
 
+mod emulator;
+mod input;
+mod pane;
+mod pty;
+mod render;
+mod selection;
+
+pub(in crate::ui) use pane::TerminalPane;
+
+/// The CSS class the pane's surface carries; the key dispatcher looks for it to
+/// tell the terminal's keys from the browser's.
+pub(in crate::ui) const PANE_CLASS: &str = "terminal-pane";
+
 pub(super) const PREFERRED_LAUNCHER: &str = "xdg-terminal-exec";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

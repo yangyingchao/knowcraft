@@ -18,6 +18,7 @@ use super::{Dispatcher, KeyResult};
 impl Dispatcher {
     pub(super) fn input_owner(&self, browser: &Browser, press: &KeyPress) -> KeyResult {
         self.modal_owner()
+            .or_else(|| self.terminal_owner(press))
             .or_else(|| {
                 self.native_menu_owns_input()
                     .then_some(Propagation::Proceed)
@@ -25,6 +26,28 @@ impl Dispatcher {
             .or_else(|| self.chrome_owner(press))
             .or_else(|| self.prompt_owner(browser, press))
             .or_else(|| self.preview_and_footer_owner(press))
+    }
+
+    /// The embedded terminal reads its own keys, so a shell or a program running
+    /// inside it sees them; only the toggle that leaves the pane stays with the
+    /// window.
+    fn terminal_owner(&self, press: &KeyPress) -> KeyResult {
+        if !self.terminal_has_focus() {
+            return None;
+        }
+        if press.is(TERMINAL) || press.is(TERMINAL_EXTERNAL) {
+            return Some(self.window_action(press));
+        }
+        Some(Propagation::Proceed)
+    }
+
+    /// The pane's surface carries the class, so a focused widget inside it counts.
+    pub(super) fn terminal_has_focus(&self) -> bool {
+        std::iter::successors(
+            gtk::prelude::RootExt::focus(&self.window),
+            gtk::Widget::parent,
+        )
+        .any(|widget| widget.has_css_class(crate::ui::terminal::PANE_CLASS))
     }
 
     fn modal_owner(&self) -> KeyResult {
