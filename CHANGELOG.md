@@ -3,9 +3,14 @@
 ## [Unreleased]
 
 ### Added
-- 新增内嵌终端面板，F4 在文件列表下方开合，右键菜单的终端项拆分内嵌与外置，外置终端绑定 Shift+F4
 ### Changed
 ### Fixed
+
+
+## [v0.5.4] - 2026-12-02
+
+### Added
+- 新增内嵌终端面板，F4 在文件列表下方开合，右键菜单的终端项拆分内嵌与外置，外置终端绑定 Shift+F4 (2394ada85)
 
 
 ## [v0.5.3] - 2026-12-01
@@ -105,7 +110,8 @@
 - 统一 settings.toml：core 字段留顶层，GUI 偏好移入 [gui] (0c71eaa)
 - 库外文件删除改走系统回收站 (d9718de)
 
-[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.4...HEAD
+[v0.5.4]: https://github.com/yangyingchao/knowcraft/compare/v0.5.3...v0.5.4
 [v0.5.3]: https://github.com/yangyingchao/knowcraft/compare/v0.5.2...v0.5.3
 [v0.5.2]: https://github.com/yangyingchao/knowcraft/compare/v0.5.1...v0.5.2
 [v0.5.1]: https://github.com/yangyingchao/knowcraft/compare/v0.5.0...v0.5.1
