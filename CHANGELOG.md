@@ -4,8 +4,16 @@
 
 ### Added
 ### Changed
-- 导入、新建、移动等写路径改为只落记录，索引交由 kc index 或 GUI 空闲时的后台扫描补建；kc add 新增 --index 同步建索引
 ### Fixed
+
+
+## [v0.5.5] - 2026-12-02
+
+### Added
+- kc add 新增 --index，导入后同步建索引；GUI 登记动作后空闲补索引，30 秒防抖并以 5 分钟周期兜底 (8237afbcb)
+
+### Changed
+- 导入、新建、移动等写路径只落记录，不再同步提取正文建索引 (8237afbcb)
 
 
 ## [v0.5.4] - 2026-12-02
@@ -111,7 +119,8 @@
 - 统一 settings.toml：core 字段留顶层，GUI 偏好移入 [gui] (0c71eaa)
 - 库外文件删除改走系统回收站 (d9718de)
 
-[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.4...HEAD
+[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.5...HEAD
+[v0.5.5]: https://github.com/yangyingchao/knowcraft/compare/v0.5.4...v0.5.5
 [v0.5.4]: https://github.com/yangyingchao/knowcraft/compare/v0.5.3...v0.5.4
 [v0.5.3]: https://github.com/yangyingchao/knowcraft/compare/v0.5.2...v0.5.3
 [v0.5.2]: https://github.com/yangyingchao/knowcraft/compare/v0.5.1...v0.5.2
