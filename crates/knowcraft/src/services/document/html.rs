@@ -109,7 +109,9 @@ impl HtmlState {
     /// Skips the whole subtree of an omitted element; true while inside one.
     fn skip(&mut self, name: &str, void: bool) -> bool {
         if self.skipped_depth > 0 {
-            if !void {
+            // 畸形 HTML 会重复打开同一个省略元素（保存的网页里嵌套 `<head>` 只配一个
+            // `</head>`）；叠加深度会让那唯一一个闭合标签解不掉跳过状态，正文被整段吞掉。
+            if !void && !self.stack.iter().any(|open| open == name) {
                 self.stack.push(name.to_owned());
                 self.skipped_depth = self.skipped_depth.saturating_add(1);
             }
