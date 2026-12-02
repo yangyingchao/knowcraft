@@ -8,9 +8,14 @@
 //! folders, and exposes the reads and writes the shell needs.
 
 use std::{
+    cell::RefCell,
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, OnceLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, MutexGuard, OnceLock,
+    },
+    time::Duration,
 };
 
 use knowcraft_core::{
@@ -227,9 +232,12 @@ impl Knowledge {
         paths: &[PathBuf],
     ) -> Result<knowcraft_core::fileops::ImportAllReport, String> {
         let dest = self.data_dir().join("inbox");
-        self.fileops
-            .import_all(paths, &dest, false)
-            .map_err(|error| error.to_string())
+        let report = self
+            .fileops
+            .import_all(paths, &dest, false, false)
+            .map_err(|error| error.to_string())?;
+        request_idle_index();
+        Ok(report)
     }
 
     /// 删除知识库内的文件：委托 core 的 `FileOps`，已登记文档保留记录并标记
@@ -376,6 +384,7 @@ impl Knowledge {
             cache.retain(|path, _| !path.starts_with(from));
             cache.insert(to.to_path_buf(), "indexed".to_owned());
         });
+        request_idle_index();
         Ok(report.docs)
     }
 
@@ -390,6 +399,7 @@ impl Knowledge {
             .record_copy(targets)
             .map_err(|error| error.to_string())?;
         clear_title_cache();
+        request_idle_index();
         Ok(report)
     }
 
@@ -401,6 +411,7 @@ impl Knowledge {
             .record_create(path)
             .map_err(|error| error.to_string())?;
         clear_title_cache();
+        request_idle_index();
         Ok(created)
     }
 
@@ -742,13 +753,68 @@ pub(crate) fn spawn_warm_index() {
     ) {
         tracing::warn!(%error, "could not start the file watcher");
     }
+    spawn_index_pass();
+}
+
+/// 空闲补索引的防抖延时：登记动作停下这么久才补索引。
+const IDLE_INDEX_DELAY: Duration = Duration::from_secs(30);
+/// 兜底周期：即使没有登记动作也定期检查待索引文档。
+const IDLE_INDEX_PERIOD: Duration = Duration::from_secs(300);
+
+thread_local! {
+    /// 待执行的防抖计时器；重新请求时替换掉旧的。
+    static IDLE_INDEX_TIMER: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
+}
+
+/// 空闲补索引线程是否在跑：并发请求直接丢掉。
+static INDEX_PASS_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// 登记类动作（导入、新建、移动）完成后安排一次空闲补索引；可从任意线程调用。
+pub(crate) fn request_idle_index() {
+    glib::MainContext::default().invoke(schedule_idle_index);
+}
+
+/// 启动固定周期的兜底扫描：库里有待索引文档就在后台补一次。
+pub(crate) fn start_index_scheduler() {
+    glib::timeout_add_seconds_local(IDLE_INDEX_PERIOD.as_secs() as u32, || {
+        spawn_index_pass();
+        glib::ControlFlow::Continue
+    });
+}
+
+/// 静默 `IDLE_INDEX_DELAY` 后补索引；期间再次请求则重新计时。
+fn schedule_idle_index() {
+    IDLE_INDEX_TIMER.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if let Some(source) = slot.take() {
+            source.remove();
+        }
+        *slot = Some(glib::timeout_add_local_once(IDLE_INDEX_DELAY, || {
+            IDLE_INDEX_TIMER.with(|slot| {
+                slot.borrow_mut().take();
+            });
+            spawn_index_pass();
+        }));
+    });
+}
+
+/// 后台跑一次登记与索引扫描；同一时刻只允许一个在跑。
+fn spawn_index_pass() {
+    if INDEX_PASS_RUNNING.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let Some(knowledge) = init() else {
+        INDEX_PASS_RUNNING.store(false, Ordering::Relaxed);
+        return;
+    };
     std::thread::spawn(move || {
         let report = warm_index(knowledge);
+        INDEX_PASS_RUNNING.store(false, Ordering::Relaxed);
         tracing::debug!(
             registered = report.registered,
             indexed = report.indexed,
             failed = report.failed,
-            "knowledge index warm-up finished"
+            "knowledge index pass finished"
         );
     });
 }

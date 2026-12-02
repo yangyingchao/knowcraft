@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use knowcraft_core::index::Index;
+use knowcraft_core::index_maintenance::{IndexMaintenance, IndexRequest, IndexScope};
 use knowcraft_core::model::Annotation;
 use knowcraft_core::store::Store;
 use knowcraft_core::watcher::{FileEvent, Watcher};
@@ -21,6 +22,21 @@ fn setup(suffix: &str) -> (Watcher, Store, Index, PathBuf) {
     (watcher, store, index, dir)
 }
 
+/// 跑一次全库增量索引：watcher 只登记不建索引，索引由维护任务补建。
+fn reindex(store: &Store, index: &Index, dir: &std::path::Path) {
+    let maintenance = IndexMaintenance::new(
+        store.clone(),
+        index.clone(),
+        dir.to_path_buf(),
+        Arc::new(WriteLock::new(dir)),
+    );
+    maintenance
+        .run(IndexRequest::Incremental {
+            scope: IndexScope::All,
+        })
+        .unwrap();
+}
+
 #[test]
 fn handle_new_file_event_adds_to_inbox() {
     let (watcher, store, index, dir) = setup("new");
@@ -34,8 +50,9 @@ fn handle_new_file_event_adds_to_inbox() {
         .iter()
         .find(|d| d.path == path.to_string_lossy())
         .expect("file registered in inbox");
-    assert_eq!(doc.index_status, "indexed");
+    assert_eq!(doc.index_status, "pending");
 
+    reindex(&store, &index, &dir);
     let hits = index.search("retrieval", 10).unwrap();
     assert!(
         hits.iter().any(|h| h.document_id == doc.id),
@@ -123,6 +140,7 @@ fn create_then_modify_in_same_window_indexes_file() {
         .find_by_path(&path.to_string_lossy())
         .unwrap()
         .expect("new file registered after create+modify merge");
+    reindex(&store, &index, &dir);
     let hits = index.search("gamma", 10).unwrap();
     assert!(hits.iter().any(|h| h.document_id == doc.id));
 }
@@ -209,6 +227,7 @@ fn chained_rename_in_same_window_leaves_no_orphan() {
         .find_by_path(&path_str(&c))
         .unwrap()
         .expect("document registered at final path C");
+    reindex(&store, &index, &dir);
     let hits = index.search("chained", 10).unwrap();
     assert!(hits.iter().any(|h| h.document_id == doc.id));
 }
@@ -255,6 +274,7 @@ fn move_between_managed_dirs_updates_path_and_original_name() {
         moved.original_name, "renamed.md",
         "linked 移动同步 original_name"
     );
+    reindex(&store, &index, &dir);
     let hits = index.search("move to library", 10).unwrap();
     assert!(
         hits.iter().any(|h| h.document_id == id),
@@ -293,6 +313,7 @@ fn move_into_archived_is_managed_and_preserves_original_name() {
         kept.original_name, "report.md",
         "archived 文件名是 UUID，original_name 不被覆盖"
     );
+    reindex(&store, &index, &dir);
     let hits = index.search("archived storage", 10).unwrap();
     assert!(hits.iter().any(|h| h.document_id == doc.id));
 }

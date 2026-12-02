@@ -4,6 +4,7 @@ use std::sync::Arc;
 use knowcraft_core::exclusions::IndexExclusions;
 use knowcraft_core::fileops::{DeleteOutcome, FileOps, Imported, Touched};
 use knowcraft_core::index::Index;
+use knowcraft_core::index_maintenance::{IndexMaintenance, IndexRequest, IndexScope};
 use knowcraft_core::model::Document;
 use knowcraft_core::store::Store;
 use knowcraft_core::write_lock::WriteLock;
@@ -60,6 +61,21 @@ fn write_file(path: &Path, content: &str) {
 
 fn doc_at(fixture: &Fixture, path: &Path) -> Option<Document> {
     fixture.store.find_by_path(&path.to_string_lossy()).unwrap()
+}
+
+/// 跑一次全库增量索引：写路径只登记不建索引，索引由维护任务补建。
+fn reindex(fixture: &Fixture) {
+    let maintenance = IndexMaintenance::new(
+        fixture.store.clone(),
+        fixture.index.clone(),
+        fixture.dir.clone(),
+        Arc::new(WriteLock::new(&fixture.dir)),
+    );
+    maintenance
+        .run(IndexRequest::Incremental {
+            scope: IndexScope::All,
+        })
+        .unwrap();
 }
 
 fn search_has(fixture: &Fixture, word: &str, id: i64) -> bool {
@@ -210,8 +226,9 @@ fn create_registers_files_by_location_and_ignores_directories() {
     let doc = create_with_content(&fixture, &inbox, "# Alpha\nalphaword");
     assert_eq!(doc.lifecycle, "pending");
     assert_eq!(doc.storage, "linked");
-    assert_eq!(doc.index_status, "indexed");
+    assert_eq!(doc.index_status, "pending", "登记只写记录，索引由维护任务补建");
     assert_eq!(doc.path, inbox.to_string_lossy());
+    reindex(&fixture);
     assert!(search_has(&fixture, "alphaword", doc.id));
 
     let folder = fixture.path("inbox/folder");
@@ -282,7 +299,7 @@ fn touch_creates_registers_and_skips_registered_files() {
         panic!("新文件应返回 Created");
     };
     assert_eq!(doc.lifecycle, "pending");
-    assert_eq!(doc.index_status, "indexed");
+    assert_eq!(doc.index_status, "pending");
     assert_eq!(doc.path, created.to_string_lossy());
 
     assert!(
@@ -296,6 +313,7 @@ fn touch_creates_registers_and_skips_registered_files() {
         panic!("未登记文件应返回 Registered");
     };
     assert_eq!(doc.lifecycle, "archived");
+    reindex(&fixture);
     assert!(search_has(&fixture, "existingword", doc.id));
 
     let folder = fixture.path("inbox/folder");
@@ -361,13 +379,13 @@ fn copy_gives_registered_file_a_new_identity() {
     let report = fixture.ops.copy(&src, &dst).unwrap();
     assert_eq!(report.files, 1);
     assert_eq!(report.registered, 1);
-    assert_eq!(report.index_failed, 0);
 
     let copied = doc_at(&fixture, &dst).expect("副本已登记");
     assert_ne!(copied.uuid, doc.uuid, "副本使用新 uuid");
     assert_eq!(copied.lifecycle, "pending");
-    assert_eq!(copied.index_status, "indexed");
+    assert_eq!(copied.index_status, "pending");
     assert_eq!(std::fs::read(&dst).unwrap(), std::fs::read(&src).unwrap());
+    reindex(&fixture);
     assert!(search_has(&fixture, "copyalpha", copied.id));
 }
 
@@ -386,7 +404,7 @@ fn copy_registers_unregistered_source() {
     let doc = doc_at(&fixture, &dst).expect("未登记源复制后也登记");
     assert_eq!(doc.lifecycle, "archived");
     assert_eq!(doc.storage, "linked");
-    assert_eq!(doc.index_status, "indexed");
+    assert_eq!(doc.index_status, "pending");
 }
 
 #[test]
@@ -418,7 +436,6 @@ fn move_between_managed_directories_keeps_lifecycle() {
     let dst = fixture.path("library/cat/mv.md");
     let report = fixture.ops.move_path(&src, &dst).unwrap();
     assert_eq!(report.docs, 1);
-    assert_eq!(report.index_failed, 0);
 
     assert!(!src.exists(), "源文件已移走");
     assert!(dst.exists(), "目标文件存在");
@@ -427,6 +444,7 @@ fn move_between_managed_directories_keeps_lifecycle() {
     assert_eq!(moved.lifecycle, "pending", "移动不执行归档语义");
     assert_eq!(moved.storage, "linked");
     assert_eq!(moved.original_name, "mv.md");
+    reindex(&fixture);
     assert!(search_has(&fixture, "moveword", doc.id));
 }
 
@@ -452,6 +470,7 @@ fn move_into_archived_sets_archived_state() {
         moved.original_name, "report.md",
         "archived 文件名不改写原名"
     );
+    reindex(&fixture);
     assert!(search_has(&fixture, "archword", doc.id));
 }
 
@@ -468,7 +487,6 @@ fn move_directory_rebases_all_descendants() {
     let dst = fixture.path("library/proj");
     let report = fixture.ops.move_path(&src, &dst).unwrap();
     assert_eq!(report.docs, 2);
-    assert_eq!(report.index_failed, 0);
 
     assert!(!src.exists());
     let moved_a = doc_at(&fixture, &dst.join("a.md")).expect("后代 a 已更新");
@@ -480,6 +498,7 @@ fn move_directory_rebases_all_descendants() {
         .find_by_path(&a.to_string_lossy())
         .unwrap()
         .is_none());
+    reindex(&fixture);
     assert!(search_has(&fixture, "proja", doc_a.id));
     assert!(search_has(&fixture, "projb", doc_b.id));
 }
@@ -490,6 +509,7 @@ fn record_move_into_trash_keeps_record() {
     let src = fixture.path("inbox/tm.md");
     write_file(&src, "tmword");
     let doc = fixture.ops.record_create(&src).unwrap().unwrap();
+    reindex(&fixture);
 
     let report = fixture
         .ops
@@ -607,6 +627,7 @@ fn record_move_is_idempotent_and_tolerates_target_first() {
     let a = fixture.path("inbox/i1.md");
     write_file(&a, "idemword");
     let doc = fixture.ops.record_create(&a).unwrap().unwrap();
+    reindex(&fixture);
 
     let b = fixture.path("library/i1.md");
     std::fs::rename(&a, &b).unwrap();
@@ -648,6 +669,7 @@ fn record_copy_refreshes_registered_record() {
     write_file(&path, "first content");
     let doc = fixture.ops.record_create(&path).unwrap().unwrap();
     let before = doc.checksum.clone();
+    reindex(&fixture);
 
     write_file(&path, "second content with new size");
     let report = fixture
@@ -664,6 +686,7 @@ fn record_copy_refreshes_registered_record() {
         std::fs::metadata(&path).unwrap().len() as i64,
         "大小刷新"
     );
+    reindex(&fixture);
     assert_eq!(refreshed.index_status, "indexed");
     assert!(search_has(&fixture, "second", doc.id));
 
@@ -677,6 +700,7 @@ fn record_copy_refreshes_registered_record() {
     assert_eq!(report.registered, 1, "未登记目标被登记");
     let doc = doc_at(&fixture, &loose).unwrap();
     assert_eq!(doc.lifecycle, "pending");
+    reindex(&fixture);
     assert!(search_has(&fixture, "looseword", doc.id));
 }
 
@@ -686,6 +710,7 @@ fn record_remove_deletes_records_but_spares_trashed() {
     let path = fixture.path("inbox/rm.md");
     write_file(&path, "rmword");
     let doc = fixture.ops.record_create(&path).unwrap().unwrap();
+    reindex(&fixture);
 
     fixture.ops.record_remove(&path).unwrap();
     assert!(fixture.store.get_document(doc.id).unwrap().is_none());
@@ -712,7 +737,8 @@ fn import_indexes_files_and_directories() {
     match fixture.ops.import(&single).unwrap() {
         Imported::File(doc) => {
             assert!(doc.path.contains("/inbox/"));
-            assert_eq!(doc.index_status, "indexed");
+            assert_eq!(doc.index_status, "pending");
+            reindex(&fixture);
             assert!(search_has(&fixture, "importsingleword", doc.id));
         }
         other => panic!("单文件导入应返回文件，实际为 {other:?}"),
@@ -732,8 +758,9 @@ fn import_indexes_files_and_directories() {
     let y = fixture.path("inbox/batch/nested/y.md");
     let doc_x = doc_at(&fixture, &x).unwrap();
     let doc_y = doc_at(&fixture, &y).unwrap();
-    assert_eq!(doc_x.index_status, "indexed");
-    assert_eq!(doc_y.index_status, "indexed");
+    assert_eq!(doc_x.index_status, "pending");
+    assert_eq!(doc_y.index_status, "pending");
+    reindex(&fixture);
     assert!(search_has(&fixture, "batchxword", doc_x.id));
     assert!(search_has(&fixture, "batchyword", doc_y.id));
 
@@ -754,7 +781,7 @@ fn import_all_bulk_sources_into_chosen_destination() {
     let dest = fixture.path("library");
     let report = fixture
         .ops
-        .import_all(&[single.clone(), folder.clone()], &dest, false)
+        .import_all(&[single.clone(), folder.clone()], &dest, false, false)
         .unwrap();
     assert!(report.failed.is_empty(), "{:?}", report.failed);
     assert_eq!(report.entries.len(), 2);
@@ -764,7 +791,8 @@ fn import_all_bulk_sources_into_chosen_destination() {
     };
     assert!(doc.path.ends_with("/library/a.md"), "{}", doc.path);
     assert_eq!(doc.lifecycle, "archived");
-    assert_eq!(doc.index_status, "indexed");
+    assert_eq!(doc.index_status, "pending");
+    reindex(&fixture);
     assert!(search_has(&fixture, "bulkaword", doc.id));
 
     let Imported::Directory(counts) = &report.entries[1].outcome else {
@@ -794,7 +822,7 @@ fn import_all_skips_existing_and_duplicate_until_forced() {
 
     let report = fixture
         .ops
-        .import_all(std::slice::from_ref(&src), &fixture.path("inbox"), false)
+        .import_all(std::slice::from_ref(&src), &fixture.path("inbox"), false, false)
         .unwrap();
     assert!(matches!(
         report.entries[0].outcome,
@@ -805,7 +833,7 @@ fn import_all_skips_existing_and_duplicate_until_forced() {
     write_file(&same, "skipv1word");
     let report = fixture
         .ops
-        .import_all(std::slice::from_ref(&same), &fixture.path("inbox"), false)
+        .import_all(std::slice::from_ref(&same), &fixture.path("inbox"), false, false)
         .unwrap();
     assert!(matches!(
         report.entries[0].outcome,
@@ -815,7 +843,7 @@ fn import_all_skips_existing_and_duplicate_until_forced() {
     write_file(&src, "skipv2word");
     let report = fixture
         .ops
-        .import_all(std::slice::from_ref(&src), &fixture.path("inbox"), true)
+        .import_all(std::slice::from_ref(&src), &fixture.path("inbox"), true, true)
         .unwrap();
     let Imported::Updated(updated) = &report.entries[0].outcome else {
         panic!("--force 应返回更新: {:?}", report.entries[0].outcome);
@@ -831,7 +859,7 @@ fn import_all_skips_existing_and_duplicate_until_forced() {
     write_file(&duplicate, "skipv2word");
     let report = fixture
         .ops
-        .import_all(&[duplicate], &fixture.path("inbox"), true)
+        .import_all(&[duplicate], &fixture.path("inbox"), true, false)
         .unwrap();
     assert!(matches!(
         report.entries[0].outcome,
@@ -853,6 +881,7 @@ fn import_all_rejects_library_sources_and_invalid_destinations() {
             std::slice::from_ref(&inside),
             &fixture.path("library"),
             false,
+            false,
         )
         .unwrap();
     assert!(report.entries.is_empty());
@@ -868,14 +897,14 @@ fn import_all_rejects_library_sources_and_invalid_destinations() {
     let missing = fixture.path("library/missing-dest");
     let error = fixture
         .ops
-        .import_all(std::slice::from_ref(&inside), &missing, false)
+        .import_all(std::slice::from_ref(&inside), &missing, false, false)
         .unwrap_err();
     assert!(error.to_string().contains("not accessible"), "{error}");
 
     let internal = fixture.path(".tmp");
     let error = fixture
         .ops
-        .import_all(&[inside], &internal, false)
+        .import_all(&[inside], &internal, false, false)
         .unwrap_err();
     assert!(
         error.to_string().contains("not a managed location"),
@@ -897,6 +926,7 @@ fn import_all_reports_structural_conflicts_per_source() {
         .import_all(
             std::slice::from_ref(&folder),
             &fixture.path("library"),
+            false,
             false,
         )
         .unwrap();
@@ -966,8 +996,9 @@ fn register_registers_existing_file_in_place() {
     assert_eq!(doc.lifecycle, "archived");
     assert_eq!(doc.storage, "linked");
     assert_eq!(doc.title, "新笔记", "标题取自内容");
-    assert_eq!(doc.index_status, "indexed");
+    assert_eq!(doc.index_status, "pending");
     assert!(path.exists(), "登记不复制、不移动文件");
+    reindex(&fixture);
     assert!(search_has(&fixture, "registernewword", doc.id));
 }
 
@@ -988,7 +1019,8 @@ fn register_refreshes_registered_file_title_and_index() {
     assert_eq!(after.storage, before.storage, "storage 不变");
     assert_eq!(after.original_name, original_name, "original_name 不变");
     assert_eq!(after.path, before.path, "path 不变");
-    assert_eq!(after.index_status, "indexed");
+    assert_eq!(after.index_status, "pending");
+    reindex(&fixture);
     assert!(search_has(&fixture, "refreshnewword", after.id));
     assert!(
         !search_has(&fixture, "oldnewword", after.id),
@@ -1016,6 +1048,7 @@ fn register_all_registers_each_file_in_place() {
         report.registered[0].lifecycle, "archived",
         "位置决定生命周期"
     );
+    reindex(&fixture);
     assert!(search_has(
         &fixture,
         "batchoneword",
@@ -1266,7 +1299,10 @@ fn importing_into_an_excluded_path_is_refused() {
     let source = outside.join("note.md");
     std::fs::write(&source, "outside body").unwrap();
 
-    let report = fixture.ops.import_all(&[source], &dest, false).unwrap();
+    let report = fixture
+        .ops
+        .import_all(&[source], &dest, false, false)
+        .unwrap();
     assert_eq!(report.failed.len(), 1);
     assert!(report.entries.is_empty());
     let copied = dest.join("note.md");

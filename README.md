@@ -23,7 +23,8 @@
 
 ### 搜索
 
-- 全文检索基于 tantivy，索引位于 `<数据根>/.index`。
+- 全文检索基于 tantivy，索引位于 `<数据根>/.index`。写路径只登记不建索引，待索引文档由 `kc index`
+  或 GUI 空闲索引补建。
 - 支持前缀语法，可与其他词混用：
   - `name:报告`：原始文件名子串匹配。
   - `kind:pdf`：文档类型精确匹配，取值为 `pdf`、`docx`、`md`、`org`、`html`、`image`、`other`。
@@ -120,10 +121,10 @@ cargo run -p knowcraft-cli -- <子命令>
 | `search <query>` | 全文检索，输出 `文档id 路径`；`--json`/`--jsonl` 输出结构化结果，`--limit` 设上限（默认 50，0 与 -1 表示全部） |
 | `ls [dir]` | 列出目录条目；支持 `inbox:/` 等别名与 `trash:/`；`--json`/`--jsonl` 输出结构化结果 |
 | `status [component]` | 输出数据目录、已索引文档数、inbox 数量；指定 desktop、portal、file-manager 或 noctalia 时改为输出安装状态 |
-| `index` | 重建 tantivy 索引；`--reindex` 全量重建，`--path` 限定范围，`--threads` 指定并行数，`--verbose` 逐文档输出 |
+| `index` | 补建 tantivy 索引；默认增量补建待索引与有变更的文档，`--reindex` 全量重建，`--path` 限定范围，`--threads` 指定并行数，`--verbose` 逐文档输出 |
 | `cleanup` | 清理数据库中文件已不存在的失效条目 |
 | `upgrade` | 迁移数据库 schema 并报告回填数量 |
-| `add <paths>...` | 批量导入库外文件或目录；`--dest <目录>` 指定库内目标，默认 inbox；`-f/--force` 覆盖同名文件 |
+| `add <paths>...` | 批量导入库外文件或目录；`--dest <目录>` 指定库内目标，默认 inbox；`-f/--force` 覆盖同名文件；`--index` 导入后同步建索引（默认只登记，索引由 `kc index` 补建） |
 | `mkdir <paths>...` | 在库内受管位置新建目录；`--date` 新建当天日期目录 |
 | `touch <paths>...` | 在库内受管位置新建空文件并登记；已登记时跳过 |
 | `register <paths>...` | 就地登记库内已有文件，不复制不移动；目录递归展开 |

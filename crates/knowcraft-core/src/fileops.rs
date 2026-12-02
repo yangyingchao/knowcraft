@@ -2,7 +2,8 @@
 //!
 //! `FileOps` 是新增、导入、复制、移动、改名、删除、恢复的唯一业务入口，
 //! GUI、CLI 与 watcher 只做薄壳。所有写方法在同一把 [`WriteLock`] 下串行，
-//! 索引失败不回滚记录，仅把 `index_status` 置为 `pending`。
+//! 写路径只登记不建索引：新记录以 `index_status = pending` 落库，索引由
+//! `IndexMaintenance` 在 `kc index` 或 GUI 空闲时增量补建。
 
 use std::fs::OpenOptions;
 use std::path::{Component, Path, PathBuf};
@@ -65,14 +66,12 @@ pub struct ImportFailure {
 pub struct CopyReport {
     pub files: usize,
     pub registered: usize,
-    pub index_failed: usize,
 }
 
 /// `move_path` / `rename` / `record_move` 的计数结果。
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct MoveReport {
     pub docs: usize,
-    pub index_failed: usize,
 }
 
 /// `delete` 的计数结果；`uuids` 按文件删除顺序记录被回收站接收的文档。
@@ -144,7 +143,6 @@ pub struct RegisterFailure {
 #[derive(Debug, Default, Clone, Copy)]
 struct RecordOutcome {
     registered: bool,
-    index_failed: bool,
 }
 
 pub struct FileOps {
@@ -250,7 +248,6 @@ impl FileOps {
         let file = OpenOptions::new().write(true).create_new(true).open(path)?;
         drop(file);
         let doc = self.register_document(path, lifecycle, storage)?;
-        let _ = self.index_document(&doc);
         Ok(Some(self.reload(doc.id)?))
     }
 
@@ -286,7 +283,6 @@ impl FileOps {
                 return Ok(Touched::Skipped);
             }
             let doc = self.register_document(path, lifecycle, storage)?;
-            let _ = self.index_document(&doc);
             return Ok(Touched::Registered(self.reload(doc.id)?));
         }
         let parent_exists = path.parent().map(Path::is_dir).unwrap_or(false);
@@ -299,14 +295,13 @@ impl FileOps {
         let file = OpenOptions::new().write(true).create_new(true).open(path)?;
         drop(file);
         let doc = self.register_document(path, lifecycle, storage)?;
-        let _ = self.index_document(&doc);
         Ok(Touched::Created(self.reload(doc.id)?))
     }
 
     /// 就地登记库内已存在的普通文件：不复制、不移动。
     ///
     /// 未登记的路径按位置推导 `lifecycle` 与 `storage` 后登记；已登记记录
-    /// 只刷新标题、校验和、大小与索引，`lifecycle`、`storage`、
+    /// 只刷新标题、校验和与大小，`lifecycle`、`storage`、
     /// `original_name` 与 `path` 保持不变。
     pub fn register(&self, path: &Path) -> Result<Document> {
         let _guard = self.lock.acquire()?;
@@ -364,7 +359,6 @@ impl FileOps {
         };
         let Some(doc) = self.store.find_by_path(&path_str(path))? else {
             let doc = self.register_document(path, lifecycle, storage)?;
-            let _ = self.index_document(&doc);
             return self.reload(doc.id);
         };
         let title = extract::extract_title(path).unwrap_or_else(|| doc.original_name.clone());
@@ -373,16 +367,14 @@ impl FileOps {
         self.store.update_title(doc.id, &title)?;
         self.store.update_checksum(doc.id, &checksum)?;
         self.store.touch_document(doc.id, size)?;
-        let updated = self.reload(doc.id)?;
-        let _ = self.index_document(&updated);
-        self.reload(updated.id)
+        self.reload(doc.id)
     }
 
     /// 导入库外路径到 inbox，等价于 `import_all` 的单个源、默认目标。
     pub fn import(&self, src: &Path) -> Result<Imported> {
         let _guard = self.lock.acquire()?;
         let inbox = self.data_dir.join("inbox");
-        self.import_one(src, &inbox, false)
+        self.import_one(src, &inbox, false, false)
     }
 
     /// 批量导入库外源到 `dest`：逐项尽力，失败项不中断后续源。
@@ -390,18 +382,20 @@ impl FileOps {
     /// `dest` 必须是数据目录内已存在的受管目录。目录源复制为
     /// `dest/<源目录名>/` 并保留内部层级；单文件复制为 `dest/<文件名>`。
     /// 目标已有同名路径时默认跳过；`force` 为真时覆盖并原地刷新记录。
-    /// 内容与库内其它文档相同（checksum 命中）时始终跳过。
+    /// 内容与库内其它文档相同（checksum 命中）时始终跳过。`index` 为真时
+    /// 同步建索引，否则只登记，索引留给增量维护补建。
     pub fn import_all(
         &self,
         sources: &[PathBuf],
         dest: &Path,
         force: bool,
+        index: bool,
     ) -> Result<ImportAllReport> {
         let _guard = self.lock.acquire()?;
         let dest = self.validate_import_dest(dest)?;
         let mut report = ImportAllReport::default();
         for source in sources {
-            match self.import_one(source, &dest, force) {
+            match self.import_one(source, &dest, force, index) {
                 Ok(outcome) => report.entries.push(ImportEntry {
                     source: source.clone(),
                     outcome,
@@ -445,7 +439,7 @@ impl FileOps {
     }
 
     /// 单个源的导入主体：源必须在库外，文件和目录分别处理。
-    fn import_one(&self, src: &Path, dest: &Path, force: bool) -> Result<Imported> {
+    fn import_one(&self, src: &Path, dest: &Path, force: bool, index: bool) -> Result<Imported> {
         let source = src.canonicalize().map_err(|error| {
             Error::FileOps(format!(
                 "source is not accessible: {}: {error}",
@@ -470,9 +464,10 @@ impl FileOps {
             )));
         }
         if source.is_dir() {
-            self.import_dir(&source, &target, force).map(Imported::Directory)
+            self.import_dir(&source, &target, force, index)
+                .map(Imported::Directory)
         } else if source.is_file() {
-            self.import_file(&source, &target, force)
+            self.import_file(&source, &target, force, index)
         } else {
             Err(Error::FileOps(format!(
                 "source is not a regular file or directory: {}",
@@ -481,8 +476,14 @@ impl FileOps {
         }
     }
 
-    /// 导入单个文件：跳过、去重、拷贝，随后登记或原地刷新记录并建索引。
-    fn import_file(&self, source: &Path, target: &Path, force: bool) -> Result<Imported> {
+    /// 导入单个文件：跳过、去重、拷贝，随后登记或原地刷新记录。
+    fn import_file(
+        &self,
+        source: &Path,
+        target: &Path,
+        force: bool,
+        index: bool,
+    ) -> Result<Imported> {
         if target.is_dir() {
             return Err(Error::FileOps(format!(
                 "import target is a directory: {}",
@@ -499,7 +500,9 @@ impl FileOps {
         }
         self.copy_into_place(source, target)?;
         let document = self.record_imported(target, &checksum)?;
-        let _ = self.index_document(&document);
+        if index {
+            let _ = self.index_document(&document);
+        }
         let document = self.reload(document.id)?;
         Ok(if existed {
             Imported::Updated(document)
@@ -509,7 +512,13 @@ impl FileOps {
     }
 
     /// 导入目录到 `dest_root`，逐文件应用跳过、去重与覆盖规则。
-    fn import_dir(&self, source: &Path, dest_root: &Path, force: bool) -> Result<ImportReport> {
+    fn import_dir(
+        &self,
+        source: &Path,
+        dest_root: &Path,
+        force: bool,
+        index: bool,
+    ) -> Result<ImportReport> {
         if dest_root.exists() && !dest_root.is_dir() {
             return Err(Error::FileOps(format!(
                 "import target is not a directory: {}",
@@ -531,7 +540,6 @@ impl FileOps {
             let existed = target.exists();
             if existed && !force {
                 report.skipped_existing += 1;
-                self.reindex_if_pending(&target)?;
                 continue;
             }
             let checksum = self.workflow.checksum(&file)?;
@@ -541,7 +549,9 @@ impl FileOps {
             }
             self.copy_into_place(&file, &target)?;
             let document = self.record_imported(&target, &checksum)?;
-            let _ = self.index_document(&document);
+            if index {
+                let _ = self.index_document(&document);
+            }
             if existed {
                 report.updated += 1;
             } else {
@@ -577,16 +587,6 @@ impl FileOps {
             .store
             .find_by_checksum(checksum)?
             .is_some_and(|doc| doc.path != path_str(target)))
-    }
-
-    /// 已存在的登记记录若索引未完成，补建一次索引。
-    fn reindex_if_pending(&self, path: &Path) -> Result<()> {
-        if let Some(doc) = self.store.find_by_path(&path_str(path))? {
-            if doc.index_status != "indexed" {
-                let _ = self.index_document(&doc);
-            }
-        }
-        Ok(())
     }
 
     /// 先把 `source` 拷到 `.tmp` 暂存，再原子替换 `target`。
@@ -627,14 +627,11 @@ impl FileOps {
             if outcome.registered {
                 report.registered += 1;
             }
-            if outcome.index_failed {
-                report.index_failed += 1;
-            }
         }
         Ok(report)
     }
 
-    /// 移动文件或目录到库内另一位置，同步记录与索引。
+    /// 移动文件或目录到库内另一位置，同步记录。
     pub fn move_path(&self, src: &Path, dst: &Path) -> Result<MoveReport> {
         let _guard = self.lock.acquire()?;
         self.move_path_inner(src, dst)
@@ -769,7 +766,7 @@ impl FileOps {
         self.record_create_inner(path)
     }
 
-    /// 记录层复制：已登记记录刷新 checksum、大小、标题与索引；未登记则登记。
+    /// 记录层复制：已登记记录刷新 checksum、大小与标题；未登记则登记。
     pub fn record_copy(&self, targets: &[PathBuf]) -> Result<CopyReport> {
         let _guard = self.lock.acquire()?;
         let mut report = CopyReport::default();
@@ -786,9 +783,6 @@ impl FileOps {
                 let outcome = self.record_copy_target(&file)?;
                 if outcome.registered {
                     report.registered += 1;
-                }
-                if outcome.index_failed {
-                    report.index_failed += 1;
                 }
             }
         }
@@ -860,12 +854,7 @@ impl FileOps {
                 ))),
             };
         }
-        let updated = self.reload(doc.id)?;
-        let index_failed = usize::from(!self.index_document(&updated));
-        Ok(MoveReport {
-            docs: 1,
-            index_failed,
-        })
+        Ok(MoveReport { docs: 1 })
     }
 
     fn move_directory(&self, src: &Path, dst: &Path) -> Result<MoveReport> {
@@ -881,16 +870,7 @@ impl FileOps {
                 };
             }
         };
-        let mut index_failed = 0;
-        for doc in &docs {
-            if !self.index_document(doc) {
-                index_failed += 1;
-            }
-        }
-        Ok(MoveReport {
-            docs: docs.len(),
-            index_failed,
-        })
+        Ok(MoveReport { docs: docs.len() })
     }
 
     fn delete_file(&self, path: &Path) -> Result<String> {
@@ -949,17 +929,12 @@ impl FileOps {
         }
         let path_text = path_str(path);
         if let Some(doc) = self.store.find_by_path(&path_text)? {
-            if doc.index_status != "indexed" {
-                let _ = self.index_document(&doc);
-                return Ok(Some(self.reload(doc.id)?));
-            }
             return Ok(Some(doc));
         }
         let Some((lifecycle, storage)) = initial_state(classify(&self.data_dir, path)) else {
             return Ok(None);
         };
         let doc = self.register_document(path, lifecycle, storage)?;
-        let _ = self.index_document(&doc);
         Ok(Some(self.reload(doc.id)?))
     }
 
@@ -976,20 +951,13 @@ impl FileOps {
             self.store.touch_document(doc.id, size)?;
             let title = extract::title_or_fallback(path, &doc.storage, &doc.original_name);
             self.store.update_title(doc.id, &title)?;
-            let updated = self.reload(doc.id)?;
-            return Ok(RecordOutcome {
-                registered: false,
-                index_failed: !self.index_document(&updated),
-            });
+            return Ok(RecordOutcome::default());
         }
         let Some((lifecycle, storage)) = initial_state(classify(&self.data_dir, path)) else {
             return Ok(RecordOutcome::default());
         };
-        let doc = self.register_document(path, lifecycle, storage)?;
-        Ok(RecordOutcome {
-            registered: true,
-            index_failed: !self.index_document(&doc),
-        })
+        self.register_document(path, lifecycle, storage)?;
+        Ok(RecordOutcome { registered: true })
     }
 
     fn record_move_inner(&self, from: &Path, to: &Path) -> Result<MoveReport> {
@@ -1002,7 +970,6 @@ impl FileOps {
                 let registered = self.record_create_inner(to)?.is_some();
                 return Ok(MoveReport {
                     docs: usize::from(registered),
-                    index_failed: 0,
                 });
             }
             return Ok(MoveReport::default());
@@ -1021,7 +988,6 @@ impl FileOps {
             return Ok(MoveReport::default());
         }
         let mut docs = 0;
-        let mut index_failed = 0;
         match target {
             Location::Inbox | Location::Library | Location::Notes | Location::Captures => {
                 let original_name = if doc.storage == "linked" {
@@ -1033,10 +999,6 @@ impl FileOps {
                 self.store
                     .relocate(doc.id, &path_str(to), original_name.as_deref(), None, None)?;
                 docs = 1;
-                let updated = self.reload(doc.id)?;
-                if !self.index_document(&updated) {
-                    index_failed += 1;
-                }
             }
             Location::Archived => {
                 self.store.relocate(
@@ -1047,10 +1009,6 @@ impl FileOps {
                     Some("archived"),
                 )?;
                 docs = 1;
-                let updated = self.reload(doc.id)?;
-                if !self.index_document(&updated) {
-                    index_failed += 1;
-                }
             }
             Location::Trash => {
                 self.store.trash_document(doc.id, &path_str(to))?;
@@ -1064,7 +1022,7 @@ impl FileOps {
                 }
             }
         }
-        Ok(MoveReport { docs, index_failed })
+        Ok(MoveReport { docs })
     }
 
     /// 目标端已有另一条记录时先删除它，避免 `documents.path` 的 UNIQUE 冲突。
@@ -1093,11 +1051,8 @@ impl FileOps {
         let Some((lifecycle, storage)) = initial_state(classify(&self.data_dir, path)) else {
             return Ok(RecordOutcome::default());
         };
-        let doc = self.register_document(path, lifecycle, storage)?;
-        Ok(RecordOutcome {
-            registered: true,
-            index_failed: !self.index_document(&doc),
-        })
+        self.register_document(path, lifecycle, storage)?;
+        Ok(RecordOutcome { registered: true })
     }
 
     fn registered_or_register(&self, path: &Path) -> Result<Document> {

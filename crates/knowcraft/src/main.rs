@@ -372,6 +372,7 @@ fn ensure_knowledge() {
     KNOWLEDGE_READY.call_once(|| {
         knowledge::init();
         knowledge::spawn_warm_index();
+        knowledge::start_index_scheduler();
     });
 }
 

@@ -4,6 +4,7 @@
 
 ### Added
 ### Changed
+- 导入、新建、移动等写路径改为只落记录，索引交由 kc index 或 GUI 空闲时的后台扫描补建；kc add 新增 --index 同步建索引
 ### Fixed
 
 

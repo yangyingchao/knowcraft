@@ -19,7 +19,8 @@
 - 侧边栏依次为 KNOWCRAFT（Inbox/Library/Notes/Captures/Archived/回收站）、PLACES、PINNED、
   DEVICES，各组可折叠；组顺序固定，只保留逐组折叠状态。
 - 回收站 = `data_dir/.trash` 目录移动（非系统 GIO trash）：删除 = 移到 `.trash`，支持清空与恢复。
-- 索引/提取/watcher 接入由另一台机器负责，GUI 不触发索引。
+- 写路径只登记不建索引：导入、新建、移动等动作把记录写成 `index_status = pending`，索引由增量维护补建
+  （`kc index`，或 GUI 空闲时的后台索引：登记动作后 30 秒防抖 + 5 分钟周期兜底）。
 - **动作先落 core，多壳复用**：每个用户动作（导入、归档、索引、标签、清理等）先在 `knowcraft-core` 提供可复用接口；GUI、CLI、HTTP/MCP 只做薄壳，不复制业务逻辑。新增动作尽量同时提供 CLI 子命令与 GUI 入口，MCP 工具后续复用同一 core 接口。
 
 ## 命令

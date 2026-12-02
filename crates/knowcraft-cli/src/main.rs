@@ -358,7 +358,8 @@ enum Cmd {
     #[command(
         long_about = "批量导入库外文件或目录到指定库内目录\n\n源必须是数据目录外的本地路径；落在数据目录内时拒绝并提示改用 \
         register。目录复制为 <dest>/<源目录名>/ 并保留内部层级，单文件复制为 <dest>/<文件名>。目标已有同名路径时默认跳过，\
-        --force 覆盖并原地刷新已有记录；内容与库内其它文档重复（checksum 命中）时始终跳过。\n\n--dest 接受相对数据目录的路径或 \
+        --force 覆盖并原地刷新已有记录；内容与库内其它文档重复（checksum 命中）时始终跳过。导入只登记，不建索引；索引留给 \
+        kc index 补建，--index 时同步建索引。\n\n--dest 接受相对数据目录的路径或 \
         inbox:/ 等别名，省略时默认 inbox；目标目录必须已存在。批量时每个源输出一行，失败写标准错误，末尾以 \
         added: count=<新增或覆盖的文档数> failed=<失败源数> 汇总，存在失败时退出码非零。"
     )]
@@ -372,6 +373,9 @@ enum Cmd {
         /// 覆盖已有同名文件并原地刷新记录
         #[arg(long, short = 'f')]
         force: bool,
+        /// 导入后同步建索引；默认只登记，索引留给 kc index 补建
+        #[arg(long)]
+        index: bool,
     },
     /// 在库内新建目录
     #[command(
@@ -427,7 +431,7 @@ enum Cmd {
     },
     /// 在库内移动或改名文件/目录
     #[command(
-        long_about = "在库内移动或改名文件/目录\n\n目标不能已存在，同目录改名等价于移动。\n\n输出 moved 的文档数与索引失败数（index_failed）。"
+        long_about = "在库内移动或改名文件/目录\n\n目标不能已存在，同目录改名等价于移动。\n\n输出 moved 的文档数。"
     )]
     Mv {
         /// 源路径；支持 inbox:/ 等别名
@@ -835,7 +839,12 @@ fn main() -> anyhow::Result<()> {
                 report.failed, report.orphans_removed
             );
         }
-        Cmd::Add { paths, dest, force } => {
+        Cmd::Add {
+            paths,
+            dest,
+            force,
+            index,
+        } => {
             let ops = file_ops(&store, &cfg.data_dir)?;
             let sources = paths
                 .into_iter()
@@ -843,7 +852,10 @@ fn main() -> anyhow::Result<()> {
                 .collect::<anyhow::Result<Vec<_>>>()?;
             let dest = resolve_dest(&cfg.data_dir, dest.as_deref())?;
             let single = sources.len() == 1 && !sources[0].is_dir();
-            let report = ops.import_all(&sources, &dest, force)?;
+            if !index {
+                eprintln!("hint: index not built; run 'kc index' to build it later");
+            }
+            let report = ops.import_all(&sources, &dest, force, index)?;
             if single {
                 if let Some(failure) = report.failed.first() {
                     anyhow::bail!("{}", failure.error);
@@ -1041,10 +1053,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Mv { src, dst } => {
             let ops = file_ops(&store, &cfg.data_dir)?;
             let report = ops.move_path(&absolute(src)?, &absolute(dst)?)?;
-            println!(
-                "moved: docs={} index_failed={}",
-                report.docs, report.index_failed
-            );
+            println!("moved: docs={}", report.docs);
         }
         Cmd::Rm { paths, permanent } => {
             let ops = file_ops(&store, &cfg.data_dir)?;
