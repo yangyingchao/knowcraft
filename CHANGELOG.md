@@ -3,13 +3,18 @@
 ## [Unreleased]
 
 ### Added
-- 空闲补索引在状态栏逐篇显示进度，结束时给出已索引与失败的条数
-- 库内目录可重新索引：先登记子树内未登记文件，再增量索引整棵子树
+### Changed
+### Fixed
+
+## [v0.5.7] - 2026-12-03
+
+### Added
+- 空闲补索引在状态栏逐篇显示进度，结束时给出已索引与失败的条数 (2aa8633)
+- 库内目录可重新索引：先登记子树内未登记文件，再增量索引整棵子树 (320fe9e)
 
 ### Changed
-- 重新索引失败提示由底部提示行改到进度坞
+- 重新索引失败提示由底部提示行改到进度坞 (320fe9e)
 
-### Fixed
 
 ## [v0.5.6] - 2026-12-02
 
@@ -132,7 +137,8 @@
 - 统一 settings.toml：core 字段留顶层，GUI 偏好移入 [gui] (0c71eaa)
 - 库外文件删除改走系统回收站 (d9718de)
 
-[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.6...HEAD
+[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.7...HEAD
+[v0.5.7]: https://github.com/yangyingchao/knowcraft/compare/v0.5.6...v0.5.7
 [v0.5.6]: https://github.com/yangyingchao/knowcraft/compare/v0.5.5...v0.5.6
 [v0.5.5]: https://github.com/yangyingchao/knowcraft/compare/v0.5.4...v0.5.5
 [v0.5.4]: https://github.com/yangyingchao/knowcraft/compare/v0.5.3...v0.5.4

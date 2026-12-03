@@ -538,6 +538,7 @@ fn openable_local_path(location: &Location) -> Result<PathBuf, &'static str> {
         .ok_or("This location is not a local folder")
 }
 
+#[derive(Debug)]
 enum EditorCommandError {
     /// No editor is configured, or the command names nothing to run.
     Missing,
