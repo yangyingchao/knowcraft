@@ -32,6 +32,7 @@ mod remote_download;
 pub(crate) mod route_preview;
 pub(crate) mod rtf;
 mod search;
+mod syntax;
 pub(crate) mod table;
 mod transfer_action;
 
@@ -109,6 +110,9 @@ pub(crate) use search::{
     RefusedFolders, SearchCoverage, SearchEvent, SearchExclusions, SearchHandle, SearchItem,
     SearchLimits, filter_name_matches, filter_query_allows_typos, fold_for_search, index_filter,
     index_folder_paths, index_paths, index_trees_with_exclusions,
+};
+pub(crate) use syntax::{
+    Highlighter, SyntaxCategory, SyntaxReference, SyntaxSpan, language_for,
 };
 pub(crate) use transfer_action::{
     CrossVolumeDropStrategy, DropActionInput, DropCommit, DropOverride, TransferKind,

@@ -42,8 +42,13 @@ metadata:
    `workdir`（SOUL 现行要求：不论预计耗时多短都不许在前台等编译），起完立即结束本回合，等通知再分析；**不要在同一回合里
    用 `process_manage wait` 轮询等它**——回合内的等待用户也会当成前台编译来问。
    命令：`cargo build -p knowcraft`。
-   收尾用 build，收敛错误用 `cargo check -p knowcraft`：同一个 crate 的检查比 build 省一半以上时间，
-   新代码量大时先 check 把错误清完，最后一次 build 定稿。
+   收尾用 build，**不先跑 `cargo check`**：用户要求一律直接 `cargo build -p knowcraft`，错误从 build 输出里看
+   （2026-12-04 决定，取代此前「先 check 收敛错误、最后 build 定稿」；理由是同一 crate 的分析要跑两遍。
+   新增依赖首次构建时需联网拉取，之后依赖已编过，单次 build 的时间主要花在本 crate 上）。
+   构建常卡在 `Blocking waiting for file lock on build directory`：抢锁的是 Emacs 里 rust-analyzer 的
+   `cargo check --workspace --all-targets --keep-going`，它会自己结束，**不要 kill 它**。它的 `--all-targets`
+   正好覆盖 `#[cfg(test)]` 代码（本 crate 的 build 不编译测试目标），所以手改过测试夹具时留意编辑器报的
+   diagnostics，那是免费的验证通道。
    **后台命令把 stderr 落盘，不要 `| tail -N`**：`cargo build -p knowcraft 2>/tmp/kc.log; grep -c '^error' /tmp/kc.log`。
    用 `tail` 截输出会把前面的错误吃掉，只剩最后一条，等于白等一轮完整编译才拿到全表。**不跑也不构建本 crate 的测试目标**：`cargo test -p knowcraft …`、
    `cargo build -p knowcraft --tests`、`cargo clippy --all-targets` 都算 GUI 测试范围，用户反复纠正过

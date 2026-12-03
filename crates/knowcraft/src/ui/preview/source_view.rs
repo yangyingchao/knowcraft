@@ -2,6 +2,7 @@
 
 use super::*;
 
+use crate::services::{Highlighter, SyntaxReference};
 use crate::ui::annotation::{
     self, AnnotationController, AnnotationMenuCallbacks, AnnotationToolbar,
     AnnotationToolbarAction, ToolbarCapabilities,
@@ -29,7 +30,7 @@ impl SourcePreviewView {
     pub(super) fn show(
         &self,
         entry: &FileEntry,
-        _content_type: &str,
+        content_type: &str,
         content: &str,
         truncated: bool,
         preview: Option<&Rc<PreviewState>>,
@@ -44,11 +45,16 @@ impl SourcePreviewView {
                 self.view.unparent();
             }
         }
+        let syntax = crate::services::language_for(entry.location.native_path(), content_type);
         if super::super::virtual_preview::use_virtual_plain_source(content) {
             let wrapped =
                 super::super::preferences::PreferenceManager::shared().preview_text_wrap();
-            let (container, state) =
-                super::super::virtual_preview::source_document(content, truncated, wrapped);
+            let (container, state) = super::super::virtual_preview::source_document(
+                content,
+                truncated,
+                wrapped,
+                syntax,
+            );
             let controller =
                 AnnotationController::new(source_document_id(entry), "source", state.space());
             state.set_annotations(controller, preview);
@@ -57,6 +63,7 @@ impl SourcePreviewView {
         }
         let display = normalize_preview_text(content).into_owned();
         let buffer = gtk::TextBuffer::new(None);
+        super::super::virtual_preview::ensure_document_text_tags(&buffer);
         crate::ui::theme::register_document_buffer(&buffer);
         self.view.set_buffer(Some(&buffer));
         let wrapped = super::super::preferences::PreferenceManager::shared().preview_text_wrap();
@@ -66,6 +73,7 @@ impl SourcePreviewView {
             display.clone(),
             self.generation.clone(),
             self.generation.get(),
+            syntax,
         );
 
         let notice = notice_container(&[]);
@@ -587,10 +595,13 @@ pub(super) fn fill_source_buffer(
     text: String,
     generation: Rc<Cell<u64>>,
     expected_generation: u64,
+    syntax: Option<&'static SyntaxReference>,
 ) {
     let text = normalize_preview_text(&text).into_owned();
     let first_end = source_chunk_end(&text, 0);
+    let mut highlighter = syntax.map(Highlighter::new);
     buffer.set_text(&text[..first_end]);
+    highlight_chunk(&mut highlighter, buffer, &text[..first_end]);
     if first_end == text.len() {
         buffer.set_modified(false);
         return;
@@ -607,6 +618,7 @@ pub(super) fn fill_source_buffer(
         };
         let end = source_chunk_end(&text, offset);
         buffer.insert(&mut buffer.end_iter(), &text[offset..end]);
+        highlight_chunk(&mut highlighter, &buffer, &text[offset..end]);
         offset = end;
         if offset == text.len() {
             buffer.set_modified(false);
@@ -615,6 +627,20 @@ pub(super) fn fill_source_buffer(
             glib::ControlFlow::Continue
         }
     });
+}
+
+/// Highlights one inserted chunk. The highlighter walks the whole text and the
+/// chunks reach the buffer in order, so a chunk's ranges are valid as soon as
+/// its text is in place.
+fn highlight_chunk(
+    highlighter: &mut Option<Highlighter>,
+    buffer: &gtk::TextBuffer,
+    chunk: &str,
+) {
+    let Some(highlighter) = highlighter.as_mut() else {
+        return;
+    };
+    crate::ui::virtual_preview::apply_source_spans(buffer, &highlighter.highlight(chunk));
 }
 
 pub(super) fn source_chunk_end(text: &str, start: usize) -> usize {

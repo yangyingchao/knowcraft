@@ -2,7 +2,10 @@
 
 use gtk::prelude::*;
 
-use crate::services::{DocumentListChildKind, DocumentSpanStyle, DocumentUnit, DocumentUnitKind};
+use crate::services::{
+    DocumentListChildKind, DocumentSpanStyle, DocumentUnit, DocumentUnitKind, SyntaxCategory,
+    SyntaxSpan,
+};
 
 pub(super) fn apply_document_unit_tags(buffer: &gtk::TextBuffer, unit: &DocumentUnit) {
     let start = buffer.start_iter();
@@ -105,7 +108,33 @@ pub(super) fn document_tag(buffer: &gtk::TextBuffer, name: &str) -> gtk::TextTag
         .unwrap_or_else(|| panic!("missing document text tag {name}"))
 }
 
-pub(super) fn ensure_document_text_tags(buffer: &gtk::TextBuffer) {
+/// Applies the highlighted ranges of a source preview. The ranges are character
+/// offsets and are clamped to the buffer: a comment run reaches past the
+/// trailing newline that `SourceUnit::display_text` strips.
+pub(in crate::ui) fn apply_source_spans(buffer: &gtk::TextBuffer, spans: &[SyntaxSpan]) {
+    if spans.is_empty() {
+        return;
+    }
+    let table = buffer.tag_table();
+    let chars = buffer.char_count();
+    for span in spans {
+        let start = i32::try_from(span.start).unwrap_or(chars).min(chars);
+        let end = i32::try_from(span.end).unwrap_or(chars).min(chars);
+        if start >= end {
+            continue;
+        }
+        let Some(tag) = table.lookup(span.category.tag_name()) else {
+            continue;
+        };
+        buffer.apply_tag(
+            &tag,
+            &buffer.iter_at_offset(start),
+            &buffer.iter_at_offset(end),
+        );
+    }
+}
+
+pub(in crate::ui) fn ensure_document_text_tags(buffer: &gtk::TextBuffer) {
     let table = buffer.tag_table();
     if table.lookup("document-heading-1").is_some() {
         return;
@@ -186,6 +215,9 @@ pub(super) fn ensure_document_text_tags(buffer: &gtk::TextBuffer) {
         .build());
     add(gtk::TextTag::builder().name("document-link-hover").build());
     add(gtk::TextTag::builder().name("document-selection").build());
+    for category in SyntaxCategory::ALL {
+        add(gtk::TextTag::builder().name(category.tag_name()).build());
+    }
 }
 
 pub(super) fn document_tag_table() -> gtk::TextTagTable {

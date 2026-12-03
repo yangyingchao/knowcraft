@@ -7,6 +7,7 @@ use std::cell::RefCell;
 
 use gtk::{gdk, prelude::*};
 
+use super::source_style::resolved_source_palette;
 use super::{
     super::document_view::DocumentTextView,
     ThemeManager, ThemeTokens, blend,
@@ -56,11 +57,19 @@ fn parse(value: &str) -> Option<gdk::RGBA> {
 
 fn style_document_buffer(buffer: &gtk::TextBuffer, tokens: &ThemeTokens) {
     let table = buffer.tag_table();
-    let foregrounds: [(&str, &[&str]); 4] = [
+    // Syntax tags fall back to the blended palette when the theme carries no
+    // explicit syntax colours, the same resolution the theme editor shows.
+    let syntax = resolved_source_palette(tokens, None);
+    let foregrounds: [(&str, &[&str]); 9] = [
         (&tokens.accent, &["document-accent", "document-link"]),
-        (&tokens.dim_text, &["document-dim"]),
+        (&tokens.dim_text, &["document-dim", "syntax-comment"]),
         (&tokens.text, &["document-link-hover"]),
         (&tokens.background, &["document-selection"]),
+        (&syntax.statement, &["syntax-keyword"]),
+        (&syntax.type_color, &["syntax-type"]),
+        (&syntax.string, &["syntax-string"]),
+        (&syntax.constant, &["syntax-constant"]),
+        (&syntax.preprocessor, &["syntax-preprocessor"]),
     ];
     for (value, names) in foregrounds {
         set_tags_foreground(&table, value, names);

@@ -9,6 +9,7 @@ use super::highlight::{update_bound_annotations, update_bound_selection};
 use super::hit_test::set_link_hover;
 use super::line_numbers;
 use super::source::source_line_numbers;
+use super::tags::apply_source_spans;
 use super::text_view::{
     bind_document_text_view, document_text_view, plain_text_view, rendered_width,
     schedule_document_view_size, set_text_view_content,
@@ -221,6 +222,7 @@ pub(super) fn bind_source_row(row: &gtk::Box, unit: &SourceUnit, wrapped: bool) 
         row.append(&line);
         view
     };
+    apply_source_spans(&view.buffer(), &unit.spans);
     let bound = BoundRow::default();
     bound.root.set(Some(row));
     bound.view.set(Some(&view));

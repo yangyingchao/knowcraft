@@ -11,7 +11,10 @@ use knowcraft_core::text_action::{self as core_text_action, TextTarget};
 
 use super::preview::text_actions::{self as text_actions, TextAction};
 
-use crate::services::{DocumentLayout, DocumentUnit, DocumentUnitKind, normalize_preview_text};
+use crate::services::{
+    DocumentLayout, DocumentUnit, DocumentUnitKind, Highlighter, SyntaxReference, SyntaxSpan,
+    normalize_preview_text,
+};
 
 mod code_copy;
 mod factory;
@@ -55,6 +58,7 @@ pub(super) use table_cell::set_table_cell;
 use table_cell::{bounded_text_prefix, styled_markup};
 #[cfg(test)]
 use tags::document_tag_table;
+pub(super) use tags::{apply_source_spans, ensure_document_text_tags};
 #[cfg(test)]
 use text_view::plain_text_view;
 pub(super) use text_view::schedule_document_view_size;
@@ -114,6 +118,8 @@ struct SourceUnit {
     first_line: usize,
     line_count: usize,
     continuation: bool,
+    /// Highlighted ranges of `source`, in characters.
+    spans: Rc<[SyntaxSpan]>,
 }
 
 impl SourceUnit {
@@ -124,6 +130,7 @@ impl SourceUnit {
             first_line,
             line_count,
             continuation,
+            spans: Vec::new().into(),
         }
     }
 
@@ -214,9 +221,22 @@ pub(super) fn source_document(
     content: &str,
     truncated: bool,
     wrapped: bool,
+    syntax: Option<&'static SyntaxReference>,
 ) -> (gtk::Box, Rc<VirtualPreviewState>) {
     let content = normalize_preview_text(content);
-    let (source, split_lines) = source_units(&content);
+    let (mut source, split_lines) = source_units(&content);
+    if let Some(syntax) = syntax {
+        // One highlighter walks the whole text: the units are consecutive, so
+        // their parse states have to follow each other. Split pathological
+        // lines are fragments of a single line and keep no ranges.
+        let mut highlighter = Highlighter::new(syntax);
+        for unit in source.iter_mut() {
+            let spans = highlighter.highlight(&unit.source);
+            if !unit.continuation {
+                unit.spans = spans.into();
+            }
+        }
+    }
     let units = source.into_iter().map(PreviewUnit::Source).collect();
     let (container, state) = virtual_preview(units, Vec::new(), true, wrapped, None);
     if truncated || split_lines {
@@ -869,6 +889,7 @@ impl VirtualPreviewState {
                         &normalize_preview_text(unit.display_text()),
                         wrapped,
                     );
+                    apply_source_spans(&view.buffer(), &unit.spans);
                 }
                 None => {}
             }

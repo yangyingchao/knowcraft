@@ -67,7 +67,7 @@ fn smooth_content_scrolling_keeps_thumb_and_hit_testing_in_document_order() {
                 .expect("scroll layout");
             let previews = [
                 rendered_document(layout, Vec::new(), true, None),
-                source_document(&content, false, true),
+                source_document(&content, false, true, None),
             ];
             for (mode, (root, state)) in previews.into_iter().enumerate() {
                 let window = gtk::Window::builder()
@@ -469,7 +469,7 @@ fn document_caret_keys_take_ctrl_and_shift_but_not_alt() {
         "ui::virtual_preview::tests::document_caret_keys_take_ctrl_and_shift_but_not_alt",
         || {
             use gtk::gdk::{Key, ModifierType as Modifiers};
-            let (_root, state) = source_document("one two\nthree\n", false, false);
+            let (_root, state) = source_document("one two\nthree\n", false, false, None);
             let list = state.list.upgrade().expect("document list");
             let keys = list
                 .observe_controllers()
@@ -832,7 +832,7 @@ fn virtual_preview_reuses_source_rows_and_releases_widget_trees() {
 
             assert!(weak.upgrade().is_none());
 
-            let source_root = source_document(&"x".repeat(1024 * 1024), false, false).0;
+            let source_root = source_document(&"x".repeat(1024 * 1024), false, false, None).0;
             let weak_source = source_root.downgrade();
             drop(source_root);
             while gtk::glib::MainContext::default().pending() {
@@ -926,5 +926,6 @@ fn source(display: &str, source: &str) -> PreviewUnit {
         first_line: 1,
         line_count: 1,
         continuation: false,
+        spans: Vec::new().into(),
     })
 }

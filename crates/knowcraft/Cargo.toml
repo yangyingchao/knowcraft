@@ -79,6 +79,10 @@ serde_json = "1.0"
 serde_norway = "0.9"
 sha2 = "0.11.0"
 sevenz-rust2 = "0.22.2"
+# Syntax highlighting for source previews: `parsing` walks the scopes, the
+# default syntax set is embedded as a dump. No theme assets are used, the
+# palette comes from the app theme.
+syntect = { version = "5.3.0", default-features = false, features = ["parsing", "regex-onig", "default-syntaxes"] }
 tar = "0.4.46"
 tempfile = "3.27.0"
 toml = "1.1"

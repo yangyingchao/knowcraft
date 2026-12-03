@@ -12,6 +12,7 @@ fn units(text: &[&str]) -> Vec<PreviewUnit> {
                 first_line: 1,
                 line_count: 1,
                 continuation: false,
+                spans: Vec::new().into(),
             })
         })
         .collect()

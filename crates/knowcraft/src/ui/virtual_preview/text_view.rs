@@ -98,11 +98,7 @@ pub(super) fn plain_text_view(
 ) -> super::super::document_view::DocumentTextView {
     let text = normalize_preview_text(text);
     let buffer = gtk::TextBuffer::new(None);
-    assert!(
-        buffer
-            .tag_table()
-            .add(&gtk::TextTag::builder().name("document-selection").build())
-    );
+    ensure_document_text_tags(&buffer);
     super::super::theme::register_document_buffer(&buffer);
     let view = super::super::document_view::DocumentTextView::new(&buffer, Vec::new());
     view.set_editable(false);
