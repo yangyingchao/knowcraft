@@ -247,7 +247,6 @@ pub(crate) fn run_import(
 pub(crate) fn reindex_file(
     path: PathBuf,
     refresh: Rc<dyn Fn()>,
-    feedback: Rc<dyn Fn(&str)>,
     overlay: gtk::Overlay,
 ) {
     crate::ui::notice::show_status(&overlay, &tr("Indexing…"), Duration::from_secs(10));
@@ -266,7 +265,7 @@ pub(crate) fn reindex_file(
                 glib::ControlFlow::Break
             }
             Ok(Err(error)) => {
-                feedback(&error);
+                crate::ui::notice::show_status(&overlay, &error, Duration::from_secs(10));
                 glib::ControlFlow::Break
             }
             Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,

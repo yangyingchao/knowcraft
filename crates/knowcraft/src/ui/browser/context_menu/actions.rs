@@ -618,10 +618,11 @@ impl ActionMenuSection {
             ));
         }
         if entries.len() == 1
-            && !any_directory
             && all_in_knowledge
             && !in_trash
-            && let Some(path) = paths.first().cloned()
+            && let Some(path) = entries
+                .first()
+                .and_then(|entry| entry.location.native_path().map(PathBuf::from))
         {
             items.push(self.kc_action_item(
                 state,

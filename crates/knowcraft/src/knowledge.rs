@@ -476,21 +476,28 @@ impl Knowledge {
     }
 
     /// Reindexes one knowledge file, registering it first when it is new.
+    ///
+    /// 目录：先按所在分区登记子树内未登记的文件，再增量索引整棵子树。
     pub(crate) fn reindex_path(&self, path: &Path) -> Result<(), String> {
-        let path_text = path.to_string_lossy();
-        if self
-            .store
-            .find_by_path(&path_text)
-            .map_err(|error| error.to_string())?
-            .is_none()
-        {
-            let inbox = path.starts_with(self.data_dir.join("inbox"));
-            let registered = if inbox {
-                self.workflow.register_inbox_file(path)
-            } else {
-                self.workflow.register_library_file(path)
-            };
-            registered.map_err(|error| error.to_string())?;
+        if path.is_dir() {
+            let mut report = WarmReport::default();
+            collect_pending(self, path, register_kind(self, path), &mut report);
+        } else {
+            let path_text = path.to_string_lossy();
+            if self
+                .store
+                .find_by_path(&path_text)
+                .map_err(|error| error.to_string())?
+                .is_none()
+            {
+                let inbox = path.starts_with(self.data_dir.join("inbox"));
+                let registered = if inbox {
+                    self.workflow.register_inbox_file(path)
+                } else {
+                    self.workflow.register_library_file(path)
+                };
+                registered.map_err(|error| error.to_string())?;
+            }
         }
         let _guard = index_guard();
         with_active_index(|active| {
@@ -689,6 +696,17 @@ pub(crate) fn warm_index(
     with_status_cache(|cache| cache.clear());
     clear_title_cache();
     report
+}
+
+/// 目录所在分区决定子树内新文件的登记方式，与 `warm_index` 的扫描范围一致。
+fn register_kind(knowledge: &Knowledge, path: &Path) -> RegisterKind {
+    if path.starts_with(knowledge.data_dir.join("inbox")) {
+        RegisterKind::Inbox
+    } else if path.starts_with(knowledge.data_dir.join("archived")) {
+        RegisterKind::Archived
+    } else {
+        RegisterKind::Library
+    }
 }
 
 /// 遍历 `root` 下的文件：已在库内则复用记录，否则按 `kind` 登记。

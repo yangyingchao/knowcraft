@@ -30,6 +30,24 @@ fn warm_index_registers_and_indexes_new_files() {
 }
 
 #[test]
+fn reindex_path_registers_and_indexes_a_directory_subtree() {
+    let (dir, knowledge) = fixture("reindex-dir");
+    let folder = dir.join("inbox").join("papers");
+    std::fs::create_dir_all(&folder).expect("create folder");
+    std::fs::write(folder.join("note.md"), "子树内的正文").expect("write note");
+
+    knowledge.reindex_path(&folder).expect("reindex folder");
+
+    assert!(
+        knowledge
+            .search("子树内的正文", 10)
+            .iter()
+            .any(|hit| hit.title == "note.md"),
+        "目录子树内的未登记文件应被登记并索引"
+    );
+}
+
+#[test]
 fn display_title_falls_back_to_the_file_stem_when_the_stored_title_is_a_placeholder() {
     let (dir, knowledge) = fixture("placeholder-display");
     let path = dir.join("inbox").join("paper.pdf");

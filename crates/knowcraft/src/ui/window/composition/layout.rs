@@ -273,7 +273,6 @@ fn bind_knowledge_handlers(
     let paths_browser = browser.clone();
     let paths_shortcuts = shortcuts.clone();
     let reindex_browser = browser.clone();
-    let reindex_shortcuts = shortcuts.clone();
     browser.set_knowledge_handlers(
         Rc::new(move |paths| {
             let view = dispatch_browser.clone();
@@ -332,12 +331,10 @@ fn bind_knowledge_handlers(
         }),
         Rc::new(move |path| {
             let view = reindex_browser.clone();
-            let feedback = reindex_shortcuts.clone();
             let overlay = reindex_browser.overlay();
             super::super::knowledge_dispatch::reindex_file(
                 path,
                 Rc::new(move || view.refresh()),
-                Rc::new(move |text| feedback.show_feedback(text)),
                 overlay,
             );
         }),
