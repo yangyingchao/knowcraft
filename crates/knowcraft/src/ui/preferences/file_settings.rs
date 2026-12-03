@@ -138,12 +138,7 @@ impl PreferenceManager {
     }
 
     pub(in crate::ui) fn send_to_recent_destinations(&self, device_id: &str) -> Vec<PathBuf> {
-        self.preferences
-            .borrow()
-            .send_to_recent_destinations
-            .get(device_id)
-            .cloned()
-            .unwrap_or_default()
+        ui_state::send_to_recent_destinations(device_id)
     }
 
     pub(in crate::ui) fn remember_send_to_destination(
@@ -152,22 +147,7 @@ impl PreferenceManager {
         relative_path: &Path,
         remove_relative_path: Option<&Path>,
     ) {
-        if !is_valid_send_to_relative_path(relative_path) {
-            return;
-        }
-        {
-            let mut preferences = self.preferences.borrow_mut();
-            let recent = preferences
-                .send_to_recent_destinations
-                .entry(device_id.to_owned())
-                .or_default();
-            recent.retain(|path| {
-                path != relative_path && Some(path.as_path()) != remove_relative_path
-            });
-            recent.insert(0, relative_path.to_path_buf());
-            recent.truncate(SEND_TO_RECENT_DESTINATIONS_LIMIT);
-        }
-        self.save_preferences();
+        ui_state::remember_send_to_destination(device_id, relative_path, remove_relative_path);
     }
 
     pub fn open_folder_after_drop(&self) -> bool {

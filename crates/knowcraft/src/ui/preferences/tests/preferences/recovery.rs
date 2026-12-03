@@ -3,24 +3,11 @@
 use super::*;
 
 #[test]
-fn empty_send_to_history_is_omitted_from_saved_preferences() {
-    let serialized = toml::Table::try_from(Preferences::default()).expect("default preferences");
-    assert!(!serialized.contains_key("send_to_recent_destinations"));
-}
-
-#[test]
-fn malformed_send_to_history_does_not_discard_other_preferences() {
+fn a_retired_send_to_key_in_settings_is_ignored_on_load() {
     let mut saved = toml::Table::try_from(non_default_preferences()).expect("saved preferences");
     saved.insert("send_to_recent_destinations".into(), "invalid".into());
-    assert!(saved.clone().try_into::<Preferences>().is_err());
 
-    assert_eq!(
-        salvage_preferences(saved).0,
-        Preferences {
-            send_to_recent_destinations: HashMap::new(),
-            ..non_default_preferences()
-        }
-    );
+    assert_eq!(salvage_preferences(saved).0, non_default_preferences());
 }
 
 #[test]
@@ -51,23 +38,27 @@ fn send_to_history_is_device_scoped_deduplicated_capped_and_persistent() {
             );
             crate::storage::writer::settle();
 
-            let reloaded = PreferenceManager::load();
+            let state: toml::Table = toml::from_str(
+                &fs::read_to_string(crate::ui::preferences::ui_state::path()).expect("state file"),
+            )
+            .expect("state TOML");
+            let stored = state["send_to_recent_destinations"]
+                .as_table()
+                .expect("remembered destinations");
             assert_eq!(
-                reloaded.send_to_recent_destinations("volume:kingston"),
-                expected
-            );
-            assert_eq!(
-                reloaded.send_to_recent_destinations("volume:sandisk"),
-                [PathBuf::from("Backup")]
-            );
-            crate::storage::writer::settle();
-            let saved = read_saved_preferences(
-                &fs::read_to_string(settings_path()).expect("saved preferences"),
+                stored["volume:kingston"].as_array().map(Vec::len),
+                Some(expected.len()),
+                "the history is kept per device in state.toml"
             );
             assert!(
-                !saved
-                    .send_to_recent_destinations
-                    .contains_key("volume:drive-root")
+                !stored.contains_key("volume:drive-root"),
+                "an invalid path is not remembered"
+            );
+            assert!(
+                !fs::read_to_string(settings_path())
+                    .unwrap_or_default()
+                    .contains("send_to_recent_destinations"),
+                "the history stays out of settings.toml"
             );
         },
     );
@@ -106,11 +97,6 @@ fn one_malformed_entry_keeps_the_rest_of_its_collection() {
         [device_labels]
         "volume:fixture-kingston" = "Research drive"
         "volume:broken" = 5
-
-        [send_to_recent_destinations]
-        "volume:fixture-kingston" = ["Academia/2026", 7, "Teaching"]
-        "volume:broken" = "not a list"
-        "volume:fixture-sandisk" = ["Backup"]
         "#,
     )
     .expect("fixture TOML");
@@ -127,16 +113,6 @@ fn one_malformed_entry_keeps_the_rest_of_its_collection() {
                 "volume:fixture-kingston".into(),
                 "Research drive".into()
             )]),
-            send_to_recent_destinations: HashMap::from([
-                (
-                    "volume:fixture-kingston".into(),
-                    vec![PathBuf::from("Academia/2026"), PathBuf::from("Teaching")],
-                ),
-                (
-                    "volume:fixture-sandisk".into(),
-                    vec![PathBuf::from("Backup")]
-                ),
-            ]),
             ..non_default_preferences()
         }
     );
@@ -212,10 +188,6 @@ fn multiple_invalid_preferences_do_not_block_later_valid_entries() {
                             [omarchy_variants]
                             fixture = "lighter"
                             broken = "not-a-variant"
-
-                            [send_to_recent_destinations]
-                            "volume:fixture-kingston" = ["Academia/2026", 7, "Teaching"]
-                            "volume:fixture-sandisk" = ["Backup"]
                             "#,
                         )
                         .expect("fixture TOML"),

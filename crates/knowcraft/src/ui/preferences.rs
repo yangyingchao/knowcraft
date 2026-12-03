@@ -226,8 +226,6 @@ pub(in crate::ui) struct Preferences {
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     custom_icons: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    send_to_recent_destinations: HashMap<String, Vec<PathBuf>>,
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     device_labels: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "KeymapOverrides::is_empty")]
     keymap: KeymapOverrides,

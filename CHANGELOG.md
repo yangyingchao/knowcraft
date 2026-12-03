@@ -4,6 +4,7 @@
 
 ### Added
 ### Changed
+- 「发送到」的最近投递目录由 settings.toml 改存 state.toml，遗留键随下次保存清除
 ### Fixed
 
 ## [v0.5.7] - 2026-12-03

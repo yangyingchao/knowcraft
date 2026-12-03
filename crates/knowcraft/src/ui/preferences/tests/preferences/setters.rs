@@ -76,13 +76,6 @@ fn all_preference_setters_publish_and_persist_without_duplicate_notifications() 
                 |m| m.set_remember_folder_views(true),
                 |m| m.set_device_label("volume:fixture-kingston", "Photos / 📁"),
                 |m| m.set_device_label("volume:fixture-kingston", ""),
-                |m| {
-                    m.remember_send_to_destination(
-                        "volume:fixture-kingston",
-                        Path::new("Research"),
-                        None,
-                    )
-                },
                 |m| m.set_open_folder_after_drop(false),
                 |m| m.set_external_editor(Some("other-edit".into())),
                 |m| m.set_folder_color(Path::new("/fixture/folder"), None),

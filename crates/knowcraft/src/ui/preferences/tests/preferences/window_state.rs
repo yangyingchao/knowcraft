@@ -124,6 +124,91 @@ fn invalid_values_are_not_saved() {
     );
 }
 
+/// 最近投递目录是用出来的运行态，进 state.toml；没有记录就不写文件。
+#[test]
+fn remembered_send_to_destinations_are_window_state_not_settings() {
+    gtk_test(
+        "ui::preferences::tests::preferences::window_state::remembered_send_to_destinations_are_window_state_not_settings",
+        || {
+            let manager = PreferenceManager::shared();
+            manager.remember_send_to_destination("volume:fixture", Path::new("Archive"), None);
+            crate::storage::writer::settle();
+
+            assert_eq!(
+                manager.send_to_recent_destinations("volume:fixture"),
+                [PathBuf::from("Archive")]
+            );
+            assert_eq!(
+                saved_state()["send_to_recent_destinations"]["volume:fixture"]
+                    .as_array()
+                    .map(Vec::len),
+                Some(1)
+            );
+            let settings = fs::read_to_string(settings_path()).unwrap_or_default();
+            assert!(
+                !settings.contains("send_to_recent_destinations"),
+                "最近投递目录不进 settings.toml"
+            );
+
+            manager.remember_send_to_destination("volume:invalid", Path::new(""), None);
+            crate::storage::writer::settle();
+            assert!(
+                manager
+                    .send_to_recent_destinations("volume:invalid")
+                    .is_empty()
+            );
+            assert_eq!(
+                saved_state()
+                    .get("send_to_recent_destinations")
+                    .and_then(|value| value.as_table())
+                    .map(|table| table.contains_key("volume:invalid")),
+                Some(false),
+                "无效路径不落盘"
+            );
+        },
+    );
+}
+
+/// settings.toml 里遗留的最近投递目录不迁移，并在下次保存时被清掉。
+#[test]
+fn a_stale_send_to_history_is_not_migrated_and_leaves_settings_on_save() {
+    gtk_test(
+        "ui::preferences::tests::preferences::window_state::a_stale_send_to_history_is_not_migrated_and_leaves_settings_on_save",
+        || {
+            seed_saved_preferences_for_test();
+            let mut settings: toml::Table =
+                toml::from_str(&fs::read_to_string(settings_path()).expect("seeded settings"))
+                    .expect("seeded TOML");
+            settings.insert(
+                "send_to_recent_destinations".into(),
+                toml::Table::from_iter([(
+                    "volume:stale".to_owned(),
+                    toml::Value::Array(vec![toml::Value::String("Documents".into())]),
+                )])
+                .into(),
+            );
+            fs::write(
+                settings_path(),
+                toml::to_string(&settings).expect("settings TOML"),
+            )
+            .expect("stale settings written");
+
+            let manager = PreferenceManager::shared();
+            assert!(
+                manager.send_to_recent_destinations("volume:stale").is_empty(),
+                "遗留值不迁移"
+            );
+            manager.set_folder_peeking(false);
+            crate::storage::writer::settle();
+
+            assert!(
+                !saved_gui_table().contains_key("send_to_recent_destinations"),
+                "遗留键随下次保存退休"
+            );
+        },
+    );
+}
+
 /// 预览面板自己的显示开关属于窗口状态，不进 settings.toml。
 #[test]
 fn the_related_documents_toggle_is_window_state_not_a_setting() {

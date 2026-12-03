@@ -71,7 +71,6 @@ fn older_preferences_keep_backward_compatible_behavior_defaults() {
     saved.remove("search_entry_limit");
     saved.remove("open_folder_after_drop");
     saved.remove("date_format");
-    saved.remove("send_to_recent_destinations");
     saved.remove("omarchy_variants");
     saved.remove("file_icon_colors");
     saved.remove("folder_peeking");
@@ -86,7 +85,6 @@ fn older_preferences_keep_backward_compatible_behavior_defaults() {
             search_entry_limit: 200_000,
             open_folder_after_drop: false,
             date_format: "relative".into(),
-            send_to_recent_destinations: HashMap::new(),
             omarchy_variants: HashMap::new(),
             file_icon_colors: FileIconColors::Brand,
             folder_peeking: false,

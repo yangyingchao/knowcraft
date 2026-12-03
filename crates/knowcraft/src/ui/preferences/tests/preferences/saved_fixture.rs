@@ -224,14 +224,6 @@ fn assert_saved_devices_and_folders(manager: &PreferenceManager) {
         Some("Research drive")
     );
     assert_eq!(
-        manager.send_to_recent_destinations("volume:fixture-kingston"),
-        [PathBuf::from("Academia/2026"), PathBuf::from("Teaching")]
-    );
-    assert_eq!(
-        manager.send_to_recent_destinations("volume:fixture-sandisk"),
-        [PathBuf::from("Backup")]
-    );
-    assert_eq!(
         (
             manager.folder_color(Path::new("/fixture/folder")),
             manager.custom_icon(Path::new("/fixture/folder"))

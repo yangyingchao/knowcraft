@@ -61,7 +61,7 @@ const SETTINGS_LOCK_WAIT: Duration = Duration::from_millis(500);
 
 /// Dropped by every save: keys nothing reads any more, including the layout and
 /// sidebar state that moved to `state.toml`.
-pub(super) const RETIRED_SETTINGS: [&str; 19] = [
+pub(super) const RETIRED_SETTINGS: [&str; 20] = [
     "auto_refresh_interval",
     "browser_column_width",
     "browser_list_columns",
@@ -74,6 +74,7 @@ pub(super) const RETIRED_SETTINGS: [&str; 19] = [
     "preview_text_wrap",
     "preview_volume",
     "release_channel",
+    "send_to_recent_destinations",
     "sidebar_compact",
     "sidebar_devices_collapsed",
     "sidebar_expanded",
@@ -87,11 +88,10 @@ pub(super) const RETIRED_SETTINGS: [&str; 19] = [
 pub(super) type SettingKey = (String, Option<String>);
 
 /// Maps whose entries are merged one by one, so entries another process added survive.
-const ENTRY_MERGED_SETTINGS: [&str; 5] = [
+const ENTRY_MERGED_SETTINGS: [&str; 4] = [
     "omarchy_variants",
     "folder_colors",
     "custom_icons",
-    "send_to_recent_destinations",
     "device_labels",
 ];
 

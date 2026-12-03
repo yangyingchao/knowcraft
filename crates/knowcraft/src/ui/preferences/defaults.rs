@@ -56,7 +56,6 @@ impl Default for Preferences {
             remember_folder_views: true,
             folder_colors: HashMap::new(),
             custom_icons: HashMap::new(),
-            send_to_recent_destinations: HashMap::new(),
             device_labels: HashMap::new(),
             keymap: KeymapOverrides::default(),
         }

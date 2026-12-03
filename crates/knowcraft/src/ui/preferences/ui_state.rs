@@ -8,6 +8,7 @@
 
 use std::{
     cell::RefCell,
+    collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
 };
@@ -75,6 +76,9 @@ struct StoredState {
     preview_volume: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     preview_text_wrap: Option<bool>,
+    /// 每台设备最近投递过的目录：用出来的记录，不是设置页里的选项。
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    send_to_recent_destinations: HashMap<String, Vec<PathBuf>>,
 }
 
 #[derive(Deserialize)]
@@ -326,6 +330,42 @@ pub(in crate::ui) fn set_preview_text_wrap(wrapped: bool) {
     let stored = wrapped.then_some(true);
     if update(|state| std::mem::replace(&mut state.preview_text_wrap, stored) != stored) {
         save_key("preview_text_wrap");
+    }
+}
+
+pub(in crate::ui) fn send_to_recent_destinations(device_id: &str) -> Vec<PathBuf> {
+    load_once()
+        .send_to_recent_destinations
+        .get(device_id)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// 记下这台设备最近投递过的目录：同一台设备里去重，只留最近几次。
+pub(in crate::ui) fn remember_send_to_destination(
+    device_id: &str,
+    relative_path: &Path,
+    remove_relative_path: Option<&Path>,
+) {
+    if !super::is_valid_send_to_relative_path(relative_path) {
+        return;
+    }
+    let changed = update(|state| {
+        let recent = state
+            .send_to_recent_destinations
+            .entry(device_id.to_owned())
+            .or_default();
+        let mut updated: Vec<PathBuf> = recent
+            .iter()
+            .filter(|path| *path != relative_path && Some(path.as_path()) != remove_relative_path)
+            .cloned()
+            .collect();
+        updated.insert(0, relative_path.to_path_buf());
+        updated.truncate(super::SEND_TO_RECENT_DESTINATIONS_LIMIT);
+        std::mem::replace(recent, updated.clone()) != updated
+    });
+    if changed {
+        save_key("send_to_recent_destinations");
     }
 }
 
