@@ -3,11 +3,21 @@
 ## [Unreleased]
 
 ### Added
-- 源码预览按识别到的语言着色：关键字、类型、字符串、常量、注释取主题的语法配色
+
 ### Changed
-- 「发送到」的最近投递目录由 settings.toml 改存 state.toml，遗留键随下次保存清除
-- 列表密度、列表分组、图标尺寸、文件夹外观与设备名改存 state.toml，遗留键随下次保存清除
-- 已存标签页由 config 目录移到 state 目录，旧文件不再读回
+
+### Fixed
+
+## [v0.5.8] - 2026-12-04
+
+### Added
+- 源码预览按识别到的语言着色：关键字、类型、字符串、常量、注释取主题的语法配色 (3110bf02c)
+
+### Changed
+- 「发送到」的最近投递目录由 settings.toml 改存 state.toml，遗留键随下次保存清除 (058d63e2c)
+- 列表密度、列表分组、图标尺寸、文件夹外观与设备名改存 state.toml，遗留键随下次保存清除 (7404b05ad)
+- 已存标签页由 config 目录移到 state 目录，旧文件不再读回 (7404b05ad)
+
 ### Fixed
 
 ## [v0.5.7] - 2026-12-03
@@ -141,7 +151,8 @@
 - 统一 settings.toml：core 字段留顶层，GUI 偏好移入 [gui] (0c71eaa)
 - 库外文件删除改走系统回收站 (d9718de)
 
-[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.7...HEAD
+[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.8...HEAD
+[v0.5.8]: https://github.com/yangyingchao/knowcraft/compare/v0.5.7...v0.5.8
 [v0.5.7]: https://github.com/yangyingchao/knowcraft/compare/v0.5.6...v0.5.7
 [v0.5.6]: https://github.com/yangyingchao/knowcraft/compare/v0.5.5...v0.5.6
 [v0.5.5]: https://github.com/yangyingchao/knowcraft/compare/v0.5.4...v0.5.5
