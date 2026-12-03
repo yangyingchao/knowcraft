@@ -168,6 +168,15 @@ const STEP_UNLESS: &str = "unless";
 const DEFAULT_TREE: &str = "canonical";
 const INPUT_LOG: &str = "input.log";
 const STATE_FILE: &str = "state.json";
+/// 已经搬进 `state.toml` 的项：场景里的值要写进状态文件，写进 settings.toml 只会成遗留键。
+const STATE_PREFERENCES: [&str; 6] = [
+    "browser_density",
+    "browser_density_custom_px",
+    "frame_density",
+    "frame_density_custom_px",
+    "group_by_type",
+    "icons_thumbnail_size",
+];
 const RESULT_FILE: &str = "result.json";
 const XDG_DIRECTORIES: [(&str, &str); 5] = [
     ("HOME", "home"),
@@ -1012,12 +1021,27 @@ fn seed(
     // Pre-answers the first-run portal offer, which would cover every scenario.
     fs::write(knowcraft.join(&manifest.portal_offer_marker), "1\n").map_err(io)?;
 
-    let mut preferences = manifest.preferences.clone();
-    for (key, value) in scenario.header.prefs.iter().chain(run.variant.prefs.iter()) {
-        preferences.update(key, value.clone());
+    let mut preferences = OrderedMap::default();
+    let mut state = OrderedMap::default();
+    for (key, value) in manifest
+        .preferences
+        .0
+        .iter()
+        .chain(scenario.header.prefs.iter())
+        .chain(run.variant.prefs.iter())
+    {
+        match STATE_PREFERENCES.contains(&key.as_str()) {
+            true => state.update(key, value.clone()),
+            false => preferences.update(key, value.clone()),
+        }
     }
     preferences.update("browser_mode", Value::String(run.mode.clone()));
     fs::write(knowcraft.join("settings.toml"), render_toml(&preferences)).map_err(io)?;
+    if !state.0.is_empty() {
+        let state_directory = home.join("state/knowcraft");
+        fs::create_dir_all(&state_directory).map_err(io)?;
+        fs::write(state_directory.join("state.toml"), render_toml(&state)).map_err(io)?;
+    }
 
     let tree = expand_tree(
         run.variant

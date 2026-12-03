@@ -350,7 +350,12 @@ fn item_customizations_follow_relocations_and_removals() {
                     "{case}: notifications of color and folder sort changes"
                 );
                 crate::storage::writer::settle();
-                let saved = read_preferences().expect("saved preferences");
+                assert!(
+                    !fs::read_to_string(settings_path())
+                        .unwrap_or_default()
+                        .contains("folder_colors"),
+                    "{case}: 文件夹外观不进 settings.toml"
+                );
                 for (relative, color, icon) in expected {
                     assert_eq!(
                         manager.resolve_folder_sort(&location(relative), false),
@@ -369,11 +374,10 @@ fn item_customizations_follow_relocations_and_removals() {
                         *icon,
                         "{case}: icon of {relative}"
                     );
+                    let (colors, icons) =
+                        crate::ui::preferences::ui_state::item_customizations();
                     assert_eq!(
-                        (
-                            saved.folder_colors.contains_key(&key),
-                            saved.custom_icons.contains_key(&key)
-                        ),
+                        (colors.contains_key(&key), icons.contains_key(&key)),
                         (color.is_some(), icon.is_some()),
                         "{case}: saved keys of {relative}"
                     );

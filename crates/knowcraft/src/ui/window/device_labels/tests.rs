@@ -15,6 +15,14 @@ fn saved_labels_apply_before_settings_live_across_windows_and_row_rebuilds() {
         "ui::window::device_labels::tests::saved_labels_apply_before_settings_live_across_windows_and_row_rebuilds",
         || {
             crate::ui::preferences::PreferenceManager::seed_saved_preferences_for_test();
+            let path = crate::storage::state_directory().join("state.toml");
+            std::fs::create_dir_all(path.parent().expect("state directory"))
+                .expect("state directory");
+            std::fs::write(
+                path,
+                "[device_labels]\n\"volume:fixture-kingston\" = \"Research drive\"\n",
+            )
+            .expect("saved device labels");
             let preferences = PreferenceManager::shared();
             let id = "volume:fixture-kingston";
             let first = super::super::sidebar_button(

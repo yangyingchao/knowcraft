@@ -476,9 +476,16 @@ pub(super) fn preferences() -> Result<Value, String> {
     };
     let document: toml::Table = toml::from_str(&text)
         .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
-    let table = match document.get("gui") {
+    let mut table = match document.get("gui") {
         Some(toml::Value::Table(gui)) => gui.clone(),
         _ => document,
     };
+    // 搬进 state.toml 的项仍按同一个键名回答，场景断言不必区分两个文件。
+    let state = crate::storage::state_directory().join("state.toml");
+    if let Ok(Ok(contents)) = off_ui_thread(|| std::fs::read_to_string(&state))
+        && let Ok(stored) = toml::from_str::<toml::Table>(&contents)
+    {
+        table.extend(stored);
+    }
     serde_json::to_value(table).map_err(|error| error.to_string())
 }

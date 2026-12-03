@@ -17,9 +17,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::storage::{atomic_write, file_stamp, state_directory, writer};
 
+use super::super::{
+    browser_modes::{BrowserDensity, FrameDensity},
+    icons_cell::{MAX_ICONS_THUMBNAIL_SIZE, MIN_ICONS_THUMBNAIL_SIZE},
+};
 use super::{
-    ListColumnId, ListColumns, default_full_volume, default_list_column_order, normalized_volume,
-    sanitize_list_column_order, sanitize_list_hidden_columns,
+    DensityScale, ListColumnId, ListColumns, default_browser_density, default_frame_density,
+    default_full_volume, default_icons_thumbnail_size, default_list_column_order, normalized_volume,
+    sanitize_list_column_order, sanitize_list_hidden_columns, store_density, stored_density,
 };
 
 const FILE_NAME: &str = "state.toml";
@@ -79,6 +84,28 @@ struct StoredState {
     /// 每台设备最近投递过的目录：用出来的记录，不是设置页里的选项。
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     send_to_recent_destinations: HashMap<String, Vec<PathBuf>>,
+    /// 列表密度：标题栏外观菜单里的滑杆。`None` 是默认密度。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    browser_density: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    browser_density_custom_px: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    frame_density: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    frame_density_custom_px: Option<u8>,
+    /// 列表是否按文件类型分组：外观菜单的开关，默认关。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    group_by_type: Option<bool>,
+    /// 图标视图的默认缩略图尺寸；每个文件夹自己的尺寸在 folder-views.toml。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    icons_thumbnail_size: Option<i32>,
+    /// 文件夹外观与设备名：按绝对路径、设备 id 记的用出来的键。
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    folder_colors: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    custom_icons: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    device_labels: HashMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -369,6 +396,154 @@ pub(in crate::ui) fn remember_send_to_destination(
     }
 }
 
+/// 密度存成「模式 + 自定义像素」两个键；默认密度两个键都不写。
+fn density_values<D: DensityScale>(
+    density: D,
+    default_mode: fn() -> String,
+) -> (Option<String>, Option<u8>) {
+    let mut mode = String::new();
+    let mut custom_px = 0;
+    store_density(density, &mut mode, &mut custom_px);
+    let custom = mode == "custom";
+    (
+        (mode != default_mode()).then_some(mode),
+        custom.then_some(custom_px),
+    )
+}
+
+fn set_density<D: DensityScale>(
+    density: D,
+    default_mode: fn() -> String,
+    slot: fn(&mut StoredState) -> (&mut Option<String>, &mut Option<u8>),
+    keys: [&'static str; 2],
+) -> bool {
+    let (mode, custom_px) = density_values(density, default_mode);
+    let changed = update(|state| {
+        let (mode_slot, px_slot) = slot(state);
+        let old_mode = std::mem::replace(mode_slot, mode.clone());
+        let old_px = std::mem::replace(px_slot, custom_px);
+        old_mode != mode || old_px != custom_px
+    });
+    if changed {
+        save_keys(&keys);
+    }
+    changed
+}
+
+pub(in crate::ui) fn browser_density() -> BrowserDensity {
+    let default = default_browser_density();
+    let state = load_once();
+    stored_density(
+        state.browser_density.as_deref().unwrap_or(&default),
+        state.browser_density_custom_px.unwrap_or(0),
+    )
+}
+
+pub(in crate::ui) fn set_browser_density(density: BrowserDensity) -> bool {
+    set_density(
+        density,
+        default_browser_density,
+        |state| {
+            (
+                &mut state.browser_density,
+                &mut state.browser_density_custom_px,
+            )
+        },
+        ["browser_density", "browser_density_custom_px"],
+    )
+}
+
+pub(in crate::ui) fn frame_density() -> FrameDensity {
+    let default = default_frame_density();
+    let state = load_once();
+    stored_density(
+        state.frame_density.as_deref().unwrap_or(&default),
+        state.frame_density_custom_px.unwrap_or(0),
+    )
+}
+
+pub(in crate::ui) fn set_frame_density(density: FrameDensity) -> bool {
+    set_density(
+        density,
+        default_frame_density,
+        |state| {
+            (
+                &mut state.frame_density,
+                &mut state.frame_density_custom_px,
+            )
+        },
+        ["frame_density", "frame_density_custom_px"],
+    )
+}
+
+pub(in crate::ui) fn group_by_type() -> bool {
+    load_once().group_by_type.unwrap_or(false)
+}
+
+pub(in crate::ui) fn set_group_by_type(enabled: bool) -> bool {
+    let stored = enabled.then_some(true);
+    let changed = update(|state| std::mem::replace(&mut state.group_by_type, stored) != stored);
+    if changed {
+        save_key("group_by_type");
+    }
+    changed
+}
+
+pub(in crate::ui) fn icons_thumbnail_size() -> i32 {
+    load_once()
+        .icons_thumbnail_size
+        .map(normalized_icons_size)
+        .unwrap_or_else(default_icons_thumbnail_size)
+}
+
+pub(in crate::ui) fn set_icons_thumbnail_size(size: i32) -> bool {
+    let size = normalized_icons_size(size);
+    let stored = (size != default_icons_thumbnail_size()).then_some(size);
+    let changed =
+        update(|state| std::mem::replace(&mut state.icons_thumbnail_size, stored) != stored);
+    if changed {
+        save_key("icons_thumbnail_size");
+    }
+    changed
+}
+
+fn normalized_icons_size(size: i32) -> i32 {
+    size.clamp(MIN_ICONS_THUMBNAIL_SIZE, MAX_ICONS_THUMBNAIL_SIZE)
+}
+
+/// 文件夹外观按绝对路径存两张表；这里只取值，改动走 [`update_item_customizations`]。
+pub(in crate::ui) fn item_customizations() -> (HashMap<String, String>, HashMap<String, String>) {
+    let state = load_once();
+    (state.folder_colors, state.custom_icons)
+}
+
+/// 就地改这两张表，不落盘；调用方决定何时 [`save_item_customizations`]。
+pub(in crate::ui) fn update_item_customizations(
+    change: impl FnOnce(&mut HashMap<String, String>, &mut HashMap<String, String>) -> bool,
+) -> bool {
+    update(|state| change(&mut state.folder_colors, &mut state.custom_icons))
+}
+
+/// 两张表一起写完，一次读改写，不留中间状态。
+pub(in crate::ui) fn save_item_customizations() {
+    save_keys(&["folder_colors", "custom_icons"]);
+}
+
+pub(in crate::ui) fn device_labels() -> HashMap<String, String> {
+    load_once().device_labels
+}
+
+/// 设备名按设备 id 一张表，改了就落盘。
+pub(in crate::ui) fn update_device_labels(
+    change: impl FnOnce(&mut HashMap<String, String>) -> bool,
+) -> bool {
+    let changed = update(|state| change(&mut state.device_labels));
+    if changed {
+        save_key("device_labels");
+    }
+    changed
+}
+
 pub(in crate::ui) fn sidebar_section_collapsed(section: SidebarSection) -> bool {
     section.stored(&load_once()).unwrap_or(false)
 }
@@ -508,17 +683,25 @@ fn valid_width(width: i32) -> bool {
 
 /// Writes one key, keeping the keys another process saved in the meantime.
 fn save_key(key: &'static str) {
-    let Ok(table) = toml::Table::try_from(load_once()) else {
-        tracing::warn!(key, "unable to encode window state");
-        return;
-    };
-    let value = table.get(key).cloned();
-    let path = path();
-    drop(writer::run(move || write_key(&path, key, value)));
+    save_keys(&[key]);
 }
 
-fn write_key(path: &Path, key: &str, value: Option<toml::Value>) {
-    match rewrite(path, key, value) {
+/// 一次读改写写完这几个键：两张表一起变时不留下只写一半的状态。
+fn save_keys(keys: &[&'static str]) {
+    let Ok(table) = toml::Table::try_from(load_once()) else {
+        tracing::warn!(?keys, "unable to encode window state");
+        return;
+    };
+    let values = keys
+        .iter()
+        .map(|key| (*key, table.get(*key).cloned()))
+        .collect::<Vec<_>>();
+    let path = path();
+    drop(writer::run(move || write_keys(&path, &values)));
+}
+
+fn write_keys(path: &Path, values: &[(&str, Option<toml::Value>)]) {
+    match rewrite(path, values) {
         Ok(()) => {
             writer::note(path, file_stamp(path));
             remove_legacy_preview();
@@ -529,7 +712,7 @@ fn write_key(path: &Path, key: &str, value: Option<toml::Value>) {
     }
 }
 
-fn rewrite(path: &Path, key: &str, value: Option<toml::Value>) -> io::Result<()> {
+fn rewrite(path: &Path, values: &[(&str, Option<toml::Value>)]) -> io::Result<()> {
     let mut table = match fs::read_to_string(path) {
         Ok(contents) => toml::from_str(&contents).unwrap_or_else(|error| {
             tracing::warn!(%error, path = %path.display(), "replacing damaged window state");
@@ -538,12 +721,14 @@ fn rewrite(path: &Path, key: &str, value: Option<toml::Value>) -> io::Result<()>
         Err(error) if error.kind() == io::ErrorKind::NotFound => toml::Table::new(),
         Err(error) => return Err(error),
     };
-    match value {
-        Some(value) => {
-            table.insert(key.to_owned(), value);
-        }
-        None => {
-            table.remove(key);
+    for (key, value) in values {
+        match value {
+            Some(value) => {
+                table.insert((*key).to_owned(), value.clone());
+            }
+            None => {
+                table.remove(*key);
+            }
         }
     }
     let contents = toml::to_string_pretty(&table).map_err(io::Error::other)?;

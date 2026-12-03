@@ -60,6 +60,12 @@ fn settings_file() -> std::path::PathBuf {
     gtk::glib::user_config_dir().join("knowcraft/settings.toml")
 }
 
+fn write_state(contents: &str) {
+    let path = crate::storage::state_directory().join("state.toml");
+    std::fs::create_dir_all(path.parent().expect("state directory")).expect("state directory");
+    std::fs::write(path, contents).expect("seed window state");
+}
+
 fn write_folder_views(contents: &str) {
     let path = crate::storage::state_directory().join("folder-views.toml");
     std::fs::create_dir_all(path.parent().expect("state directory")).expect("state directory");

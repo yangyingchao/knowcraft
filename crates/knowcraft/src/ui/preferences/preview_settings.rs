@@ -128,13 +128,14 @@ impl PreferenceManager {
         self.save_preferences();
     }
 
+    /// 图标视图的默认缩略图尺寸：缩放滑杆写着，存在 `state.toml`。
     pub fn icons_thumbnail_size(&self) -> i32 {
-        self.preferences.borrow().icons_thumbnail_size
+        ui_state::icons_thumbnail_size()
     }
 
     pub fn set_icons_thumbnail_size(&self, size: i32) {
-        self.preferences.borrow_mut().icons_thumbnail_size =
-            size.clamp(MIN_ICONS_THUMBNAIL_SIZE, MAX_ICONS_THUMBNAIL_SIZE);
-        self.save_preferences();
+        if ui_state::set_icons_thumbnail_size(size) {
+            self.publish_state_change();
+        }
     }
 }

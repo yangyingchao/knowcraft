@@ -33,10 +33,6 @@ fn a_save_keeps_the_settings_another_process_wrote() {
             other.insert("show_keybinding_hints".into(), toml::Value::Boolean(true));
             other.insert("future_setting".into(), toml::Value::String("kept".into()));
             other.insert("auto_refresh_interval".into(), toml::Value::Integer(600));
-            other["device_labels"]
-                .as_table_mut()
-                .expect("device labels")
-                .insert("volume:other".into(), "Other drive".into());
             write(&other);
 
             let saved = || {
@@ -44,7 +40,6 @@ fn a_save_keeps_the_settings_another_process_wrote() {
                 read()
             };
             manager.set_folder_peeking(!peeking);
-            manager.set_device_label("volume:this", "This drive");
             let table = saved();
             assert_eq!(table["folder_peeking"].as_bool(), Some(!peeking));
             assert_eq!(
@@ -55,9 +50,6 @@ fn a_save_keeps_the_settings_another_process_wrote() {
             assert_eq!(table["show_keybinding_hints"].as_bool(), Some(true));
             assert_eq!(table["future_setting"].as_str(), Some("kept"));
             assert!(!table.contains_key("auto_refresh_interval"));
-            let labels = table["device_labels"].as_table().expect("device labels");
-            assert_eq!(labels["volume:other"].as_str(), Some("Other drive"));
-            assert_eq!(labels["volume:this"].as_str(), Some("This drive"));
 
             manager.set_folder_peeking(peeking);
             let table = saved();

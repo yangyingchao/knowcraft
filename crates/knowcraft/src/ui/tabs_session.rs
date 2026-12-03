@@ -45,8 +45,9 @@ pub(crate) struct RestoredSession {
     pub active: usize,
 }
 
+/// 打开的标签是运行时状态，与窗口尺寸一样存在 `state.toml` 的同级目录。
 pub(crate) fn session_path() -> PathBuf {
-    crate::storage::config_directory().join(SESSION_FILE_NAME)
+    crate::storage::state_directory().join(SESSION_FILE_NAME)
 }
 
 pub(crate) fn save(tabs: &[Location], active: usize) {

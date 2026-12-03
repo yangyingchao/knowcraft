@@ -382,7 +382,7 @@ impl PreferenceManager {
         let this = self.this.clone();
         glib::MainContext::default().spawn_local(async move {
             if let (Ok(Ok(Some(saved))), Some(manager)) = (saved.await, this.upgrade())
-                && !["sort_key", "sort_direction", "icons_thumbnail_size"]
+                && !["sort_key", "sort_direction"]
                     .iter()
                     .any(|key| manager.setting_unsaved(key))
             {
@@ -392,24 +392,19 @@ impl PreferenceManager {
     }
 
     fn adopt_defaults(&self, saved: super::Preferences) {
-        let size = saved
-            .icons_thumbnail_size
-            .clamp(MIN_ICONS_THUMBNAIL_SIZE, MAX_ICONS_THUMBNAIL_SIZE);
         {
             let mut preferences = self.preferences.borrow_mut();
             if preferences.sort_key == saved.sort_key
                 && preferences.sort_direction == saved.sort_direction
-                && preferences.icons_thumbnail_size == size
             {
                 return;
             }
             preferences.sort_key = saved.sort_key;
             preferences.sort_direction = saved.sort_direction;
-            preferences.icons_thumbnail_size = size;
             if let Ok(current) = toml::Table::try_from(&*preferences) {
                 let mut last = self.last_queued.borrow_mut();
                 let mut dirty = self.dirty_keys.borrow_mut();
-                for key in ["sort_key", "sort_direction", "icons_thumbnail_size"] {
+                for key in ["sort_key", "sort_direction"] {
                     match current.get(key) {
                         Some(value) => last.insert(key.to_owned(), value.clone()),
                         None => last.remove(key),

@@ -91,12 +91,14 @@ impl PreferenceManager {
     }
 
     pub fn group_by_type(&self) -> bool {
-        self.preferences.borrow().group_by_type
+        ui_state::group_by_type()
     }
 
+    /// 列表分组是外观菜单的开关，存在 `state.toml`。
     pub fn set_group_by_type(&self, enabled: bool) {
-        self.preferences.borrow_mut().group_by_type = enabled;
-        self.save_preferences();
+        if ui_state::set_group_by_type(enabled) {
+            self.publish_state_change();
+        }
     }
 
     /// 列表视图始终双击打开文件与文件夹。

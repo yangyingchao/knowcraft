@@ -33,19 +33,19 @@ fn sidebar_folder_customization_loads_and_updates_across_windows() {
                 (Location::local(&downloads), icons::DOWNLOADS),
             ];
             crate::test_support::save_pins(&[(location.clone(), "Custom folder".into())]);
-            let mut settings = String::from("[folder_colors]\n");
+            let mut state = String::from("[folder_colors]\n");
             for (location, _) in &cases {
-                settings.push_str(&format!("\"{}\" = \"red\"\n", location.display_path()));
+                state.push_str(&format!("\"{}\" = \"red\"\n", location.display_path()));
             }
-            settings.push_str("[custom_icons]\n");
+            state.push_str("[custom_icons]\n");
             for (location, _) in &cases {
-                settings.push_str(&format!(
+                state.push_str(&format!(
                     "\"{}\" = \"{}\"\n",
                     location.display_path(),
                     icons::PICTURES,
                 ));
             }
-            write_settings(&settings);
+            write_state(&state);
             let manager = PreferenceManager::shared();
             let first = OpenWindow::open();
             let second = OpenWindow::open();

@@ -93,10 +93,6 @@ fn one_malformed_entry_keeps_the_rest_of_its_collection() {
         [omarchy_variants]
         fixture = "lighter"
         broken = "not-a-variant"
-
-        [device_labels]
-        "volume:fixture-kingston" = "Research drive"
-        "volume:broken" = 5
         "#,
     )
     .expect("fixture TOML");
@@ -109,10 +105,6 @@ fn one_malformed_entry_keeps_the_rest_of_its_collection() {
         Preferences {
             search_exclusions: vec![".venv".into(), "/fixture/custom_excluded".into()],
             omarchy_variants: HashMap::from([("fixture".into(), OmarchyVariant::Lighter)]),
-            device_labels: HashMap::from([(
-                "volume:fixture-kingston".into(),
-                "Research drive".into()
-            )]),
             ..non_default_preferences()
         }
     );

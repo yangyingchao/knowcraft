@@ -54,7 +54,7 @@ pub(in crate::ui) use bindings::notify_live;
 pub use corner_roundness::CornerRoundness;
 use defaults::{
     default_browser_density, default_cross_volume_drop_strategy, default_date_format,
-    default_density_custom_px, default_enabled, default_frame_density, default_full_volume,
+    default_enabled, default_frame_density, default_full_volume,
     default_icons_thumbnail_size, default_search_entry_limit, default_search_time_limit,
     default_sort_direction, default_sort_key, default_video_preview_backend,
 };
@@ -167,16 +167,6 @@ pub(in crate::ui) struct Preferences {
     element_glow: bool,
     #[serde(default)]
     file_icon_colors: FileIconColors,
-    #[serde(default = "default_browser_density")]
-    browser_density: String,
-    #[serde(default = "default_density_custom_px")]
-    browser_density_custom_px: u8,
-    #[serde(default = "default_frame_density")]
-    frame_density: String,
-    #[serde(default = "default_density_custom_px")]
-    frame_density_custom_px: u8,
-    #[serde(default)]
-    group_by_type: bool,
     #[serde(default)]
     text_size: TextSize,
     #[serde(default)]
@@ -205,8 +195,6 @@ pub(in crate::ui) struct Preferences {
     show_thumbnails: bool,
     #[serde(default)]
     stl_thumbnails: bool,
-    #[serde(default = "default_icons_thumbnail_size")]
-    icons_thumbnail_size: i32,
     #[serde(default = "default_cross_volume_drop_strategy")]
     cross_volume_drop_strategy: String,
     #[serde(default)]
@@ -221,12 +209,6 @@ pub(in crate::ui) struct Preferences {
     restore_tabs: bool,
     #[serde(default = "default_enabled")]
     remember_folder_views: bool,
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    folder_colors: HashMap<String, String>,
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    custom_icons: HashMap<String, String>,
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    device_labels: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "KeymapOverrides::is_empty")]
     keymap: KeymapOverrides,
 }
@@ -385,6 +367,11 @@ impl PreferenceManager {
     /// that bindings derive from preferences (such as theme availability).
     pub(in crate::ui) fn notify_changes(&self) {
         self.changes.notify(self);
+    }
+
+    /// 状态写进 `state.toml` 之后重新发布一次：读这些值的绑定只在发布时重新求值。
+    pub(super) fn publish_state_change(&self) {
+        self.changes.notify_unrecorded(self);
     }
 }
 

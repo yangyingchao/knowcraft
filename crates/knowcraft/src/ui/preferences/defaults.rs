@@ -28,11 +28,6 @@ impl Default for Preferences {
             reduce_motion: false,
             element_glow: true,
             file_icon_colors: FileIconColors::default(),
-            browser_density: default_browser_density(),
-            browser_density_custom_px: default_density_custom_px(),
-            frame_density: default_frame_density(),
-            frame_density_custom_px: default_density_custom_px(),
-            group_by_type: false,
             text_size: TextSize::default(),
             corner_roundness: CornerRoundness::default(),
             interface_font: None,
@@ -47,16 +42,12 @@ impl Default for Preferences {
             thumbnail_workers: crate::sandbox::browser::default_worker_limit(),
             show_thumbnails: true,
             stl_thumbnails: false,
-            icons_thumbnail_size: default_icons_thumbnail_size(),
             cross_volume_drop_strategy: default_cross_volume_drop_strategy(),
             open_folder_after_drop: false,
             external_editor: None,
             date_format: default_date_format(),
             restore_tabs: true,
             remember_folder_views: true,
-            folder_colors: HashMap::new(),
-            custom_icons: HashMap::new(),
-            device_labels: HashMap::new(),
             keymap: KeymapOverrides::default(),
         }
     }
@@ -76,11 +67,6 @@ pub(super) fn default_browser_density() -> String {
 
 pub(super) fn default_frame_density() -> String {
     "compact".to_owned()
-}
-
-/// Only read when the matching density is `"custom"`.
-pub(super) fn default_density_custom_px() -> u8 {
-    0
 }
 
 pub(super) fn default_search_time_limit() -> u32 {

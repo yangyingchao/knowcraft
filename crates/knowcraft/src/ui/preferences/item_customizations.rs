@@ -14,7 +14,7 @@ use gtk::glib;
 
 use crate::{model::rebase_path, services::ItemIdentity};
 
-use super::{PreferenceManager, Preferences, trashed::TrashedValues};
+use super::{PreferenceManager, trashed::TrashedValues, ui_state};
 
 #[derive(Default)]
 pub(super) struct ItemCustomizationState {
@@ -22,9 +22,16 @@ pub(super) struct ItemCustomizationState {
     save_scheduled: Cell<bool>,
 }
 
+#[derive(Default)]
 struct TrashedCustomizations {
     folder_colors: Vec<(String, String)>,
     custom_icons: Vec<(String, String)>,
+}
+
+impl TrashedCustomizations {
+    fn keys(&self) -> usize {
+        self.folder_colors.len() + self.custom_icons.len()
+    }
 }
 
 impl PreferenceManager {
@@ -47,13 +54,13 @@ impl PreferenceManager {
         if from == to {
             return;
         }
-        let mut changed = false;
-        {
-            let mut preferences = self.preferences.borrow_mut();
-            for map in item_maps(&mut preferences) {
+        let changed = ui_state::update_item_customizations(|colors, icons| {
+            let mut changed = false;
+            for map in [&mut *colors, &mut *icons] {
                 changed |= relocate(map, &from, &to, merged_into_existing);
             }
-        }
+            changed
+        });
         if changed {
             self.finish_item_customization_change(&[from, to]);
         }
@@ -67,28 +74,22 @@ impl PreferenceManager {
         trash_identity: Option<ItemIdentity>,
     ) {
         let root = key_path(root);
-        let changed = {
-            let mut preferences = self.preferences.borrow_mut();
+        let mut taken = TrashedCustomizations::default();
+        let changed = ui_state::update_item_customizations(|colors, icons| {
+            taken.folder_colors = take_within(colors, &root);
+            taken.custom_icons = take_within(icons, &root);
+            taken.keys() > 0
+        });
+        {
             let mut trashed = self.item_customizations.trashed.borrow_mut();
             if let Some(identity) = trash_identity {
                 trashed.forget_identity(identity);
             }
-            let folder_colors = take_within(&mut preferences.folder_colors, &root);
-            let custom_icons = take_within(&mut preferences.custom_icons, &root);
-            let keys = folder_colors.len() + custom_icons.len();
+            let keys = taken.keys();
             if let Some(identity) = trash_identity.filter(|_| keys > 0) {
-                trashed.keep(
-                    root.clone(),
-                    identity,
-                    TrashedCustomizations {
-                        folder_colors,
-                        custom_icons,
-                    },
-                    keys,
-                );
+                trashed.keep(root.clone(), identity, taken, keys);
             }
-            keys > 0
-        };
+        }
         if changed {
             self.finish_item_customization_change(&[root]);
         }
@@ -106,11 +107,11 @@ impl PreferenceManager {
         let Some(item) = item else {
             return;
         };
-        {
-            let mut preferences = self.preferences.borrow_mut();
-            preferences.folder_colors.extend(item.folder_colors);
-            preferences.custom_icons.extend(item.custom_icons);
-        }
+        ui_state::update_item_customizations(|colors, icons| {
+            colors.extend(item.folder_colors);
+            icons.extend(item.custom_icons);
+            true
+        });
         self.finish_item_customization_change(&[root]);
     }
 
@@ -124,17 +125,11 @@ impl PreferenceManager {
         glib::idle_add_local_once(move || {
             if let Some(manager) = manager.upgrade() {
                 manager.item_customizations.save_scheduled.set(false);
-                manager.save_preferences();
+                ui_state::save_item_customizations();
+                manager.publish_state_change();
             }
         });
     }
-}
-
-fn item_maps(preferences: &mut Preferences) -> [&mut HashMap<String, String>; 2] {
-    [
-        &mut preferences.folder_colors,
-        &mut preferences.custom_icons,
-    ]
 }
 
 /// Stored keys are lossy UTF-8; compare paths in the same form.

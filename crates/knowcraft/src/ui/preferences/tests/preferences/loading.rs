@@ -237,17 +237,24 @@ fn density_sliders_save_snap_points_as_presets_and_other_values_as_custom() {
 
             manager.set_browser_density(BrowserDensity::from_px(11));
             manager.set_frame_density(FrameDensity::from_px(4));
-            {
-                let saved = manager.preferences.borrow();
-                assert_eq!(saved.browser_density, "custom");
-                assert_eq!(saved.browser_density_custom_px, 11);
-                assert_eq!(saved.frame_density, "airy");
-            }
+            crate::storage::writer::settle();
+            let state: toml::Table = toml::from_str(
+                &fs::read_to_string(crate::ui::preferences::ui_state::path()).expect("state file"),
+            )
+            .expect("state TOML");
+            assert_eq!(state["browser_density"].as_str(), Some("custom"));
+            assert_eq!(state["browser_density_custom_px"].as_integer(), Some(11));
+            assert_eq!(state["frame_density"].as_str(), Some("airy"));
+            assert!(
+                !fs::read_to_string(settings_path())
+                    .unwrap_or_default()
+                    .contains("browser_density"),
+                "密度不进 settings.toml"
+            );
             assert_eq!(manager.browser_density(), BrowserDensity::Custom(11));
             assert_eq!(manager.frame_density(), FrameDensity::Airy);
 
             manager.set_browser_density(BrowserDensity::Custom(4));
-            assert_eq!(manager.preferences.borrow().browser_density, "compact");
             assert_eq!(manager.browser_density(), BrowserDensity::Compact);
             assert_eq!(
                 manager.frame_density(),

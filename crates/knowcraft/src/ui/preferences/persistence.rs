@@ -61,13 +61,22 @@ const SETTINGS_LOCK_WAIT: Duration = Duration::from_millis(500);
 
 /// Dropped by every save: keys nothing reads any more, including the layout and
 /// sidebar state that moved to `state.toml`.
-pub(super) const RETIRED_SETTINGS: [&str; 20] = [
+pub(super) const RETIRED_SETTINGS: [&str; 29] = [
     "auto_refresh_interval",
     "browser_column_width",
+    "browser_density",
+    "browser_density_custom_px",
     "browser_list_columns",
     "check_for_updates",
     "chooser_column_width",
     "chooser_list_columns",
+    "custom_icons",
+    "device_labels",
+    "folder_colors",
+    "frame_density",
+    "frame_density_custom_px",
+    "group_by_type",
+    "icons_thumbnail_size",
     "list_column_order",
     "list_hidden_columns",
     "preview_muted",
@@ -88,12 +97,7 @@ pub(super) const RETIRED_SETTINGS: [&str; 20] = [
 pub(super) type SettingKey = (String, Option<String>);
 
 /// Maps whose entries are merged one by one, so entries another process added survive.
-const ENTRY_MERGED_SETTINGS: [&str; 4] = [
-    "omarchy_variants",
-    "folder_colors",
-    "custom_icons",
-    "device_labels",
-];
+const ENTRY_MERGED_SETTINGS: [&str; 1] = ["omarchy_variants"];
 
 pub(super) fn record_changes(
     changed: &mut BTreeSet<SettingKey>,

@@ -123,9 +123,6 @@ impl Preferences {
         self.thumbnail_workers = self
             .thumbnail_workers
             .clamp(1, crate::sandbox::browser::MAX_WORKERS);
-        self.icons_thumbnail_size = self
-            .icons_thumbnail_size
-            .clamp(MIN_ICONS_THUMBNAIL_SIZE, MAX_ICONS_THUMBNAIL_SIZE);
         self.interface_font = normalized_optional_text(self.interface_font.take());
         self.external_editor = normalized_optional_text(self.external_editor.take());
     }

@@ -27,11 +27,6 @@ pub(in crate::ui) fn non_default_preferences() -> Preferences {
         reduce_motion: true,
         element_glow: false,
         file_icon_colors: FileIconColors::Theme,
-        browser_density: "airy".into(),
-        browser_density_custom_px: 11,
-        frame_density: "custom".into(),
-        frame_density_custom_px: 6,
-        group_by_type: true,
         text_size: TextSize::new(24),
         corner_roundness: CornerRoundness::new(40),
         interface_font: Some("Fixture Sans".into()),
@@ -46,19 +41,12 @@ pub(in crate::ui) fn non_default_preferences() -> Preferences {
         thumbnail_workers: 6,
         show_thumbnails: false,
         stl_thumbnails: true,
-        icons_thumbnail_size: 128,
         cross_volume_drop_strategy: CrossVolumeDropStrategy::Move.as_str().into(),
         open_folder_after_drop: true,
         external_editor: Some("fixture-edit -w".into()),
         date_format: "iso".into(),
         restore_tabs: false,
         remember_folder_views: false,
-        folder_colors: HashMap::from([("/fixture/folder".into(), "red".into())]),
-        custom_icons: HashMap::from([(
-            "/fixture/folder".into(),
-            crate::assets::icons::HOME.into(),
-        )]),
-        device_labels: HashMap::from([("volume:fixture-kingston".into(), "Research drive".into())]),
         keymap: KeymapOverrides {
             default: [("settings", &["<Control>comma", "<Control><Alt>F12"][..])]
                 .into_iter()

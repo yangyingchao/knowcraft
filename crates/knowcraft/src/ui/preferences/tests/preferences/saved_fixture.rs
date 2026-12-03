@@ -127,21 +127,7 @@ fn assert_theme_colors_beside_user_css(themes: &ThemeManager, windows: &[gtk::Wi
 
 fn assert_saved_browsing(manager: &PreferenceManager) {
     assert!(!crate::ui::motion::animations_enabled());
-    assert_eq!(
-        (
-            manager.browser_mode(),
-            manager.browser_density(),
-            manager.frame_density(),
-            manager.group_by_type(),
-        ),
-        (
-            BrowserMode::List,
-            BrowserDensity::Airy,
-            FrameDensity::Custom(6),
-            true
-        ),
-        "(mode, density, frame density, group by type)"
-    );
+    assert_eq!(manager.browser_mode(), BrowserMode::List);
     // Opening is always a double click now; older saved values are ignored.
     let activation = manager.click_activation(BrowserMode::List);
     assert_eq!(activation.files, ClickCount::Two);
@@ -218,24 +204,6 @@ fn assert_saved_list_and_drops(manager: &PreferenceManager) {
     assert_eq!(manager.date_format(), crate::util::DateFormat::Iso8601);
 }
 
-fn assert_saved_devices_and_folders(manager: &PreferenceManager) {
-    assert_eq!(
-        manager.device_label("volume:fixture-kingston").as_deref(),
-        Some("Research drive")
-    );
-    assert_eq!(
-        (
-            manager.folder_color(Path::new("/fixture/folder")),
-            manager.custom_icon(Path::new("/fixture/folder"))
-        ),
-        (
-            FolderColorValue::parse("red"),
-            Some(crate::assets::icons::HOME.to_owned())
-        ),
-        "/fixture/folder (color, icon)"
-    );
-}
-
 fn assert_saved_keymap(manager: &PreferenceManager) {
     let keymap = manager.keymap();
     assert_eq!(
@@ -272,7 +240,6 @@ fn every_saved_preference_loads_before_any_settings_page_exists() {
             assert_saved_views_and_updates(&manager);
             assert_saved_previews(&manager);
             assert_saved_list_and_drops(&manager);
-            assert_saved_devices_and_folders(&manager);
             assert_saved_keymap(&manager);
         },
     );

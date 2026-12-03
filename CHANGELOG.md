@@ -5,6 +5,8 @@
 ### Added
 ### Changed
 - 「发送到」的最近投递目录由 settings.toml 改存 state.toml，遗留键随下次保存清除
+- 列表密度、列表分组、图标尺寸、文件夹外观与设备名改存 state.toml，遗留键随下次保存清除
+- 已存标签页由 config 目录移到 state 目录，旧文件不再读回
 ### Fixed
 
 ## [v0.5.7] - 2026-12-03

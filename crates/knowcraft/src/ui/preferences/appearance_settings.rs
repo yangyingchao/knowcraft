@@ -141,46 +141,25 @@ impl PreferenceManager {
         super::super::browser_modes::BrowserMode::List
     }
 
+    /// 浏览器与边距的密度是标题栏外观菜单里的滑杆，存在 `state.toml`。
     pub fn browser_density(&self) -> super::super::browser_modes::BrowserDensity {
-        let preferences = self.preferences.borrow();
-        stored_density(
-            &preferences.browser_density,
-            preferences.browser_density_custom_px,
-        )
+        ui_state::browser_density()
     }
 
     pub fn set_browser_density(&self, density: super::super::browser_modes::BrowserDensity) {
-        {
-            let mut preferences = self.preferences.borrow_mut();
-            let preferences = &mut *preferences;
-            store_density(
-                density,
-                &mut preferences.browser_density,
-                &mut preferences.browser_density_custom_px,
-            );
+        if ui_state::set_browser_density(density) {
+            self.publish_state_change();
         }
-        self.save_preferences();
     }
 
     pub fn frame_density(&self) -> super::super::browser_modes::FrameDensity {
-        let preferences = self.preferences.borrow();
-        stored_density(
-            &preferences.frame_density,
-            preferences.frame_density_custom_px,
-        )
+        ui_state::frame_density()
     }
 
     pub fn set_frame_density(&self, density: super::super::browser_modes::FrameDensity) {
-        {
-            let mut preferences = self.preferences.borrow_mut();
-            let preferences = &mut *preferences;
-            store_density(
-                density,
-                &mut preferences.frame_density,
-                &mut preferences.frame_density_custom_px,
-            );
+        if ui_state::set_frame_density(density) {
+            self.publish_state_change();
         }
-        self.save_preferences();
     }
 
     pub fn language(&self) -> crate::i18n::Language {
