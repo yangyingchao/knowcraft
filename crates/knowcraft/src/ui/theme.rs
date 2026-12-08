@@ -142,6 +142,7 @@ struct AppearancePreferences {
     text_size: TextSize,
     corner_roundness: CornerRoundness,
     interface_font: Option<String>,
+    terminal_font: Option<String>,
     element_glow: bool,
     file_icon_colors: FileIconColors,
 }
@@ -155,6 +156,7 @@ impl AppearancePreferences {
             text_size: preferences.text_size(),
             corner_roundness: preferences.corner_roundness(),
             interface_font: preferences.interface_font(),
+            terminal_font: preferences.terminal_font(),
             element_glow: preferences.element_glow(),
             file_icon_colors: preferences.file_icon_colors(),
         }
@@ -636,8 +638,9 @@ impl ThemeManager {
             tokens_css(tokens, root_font_px)
         ));
         let family = self.preferences.interface_font();
+        let terminal = self.preferences.terminal_font();
         self.font_provider
-            .load_from_string(&font::stylesheet(family.as_deref()));
+            .load_from_string(&font::stylesheet(family.as_deref(), terminal.as_deref()));
         apply_interface_font(family.as_deref(), root_font_px);
         crate::assets::set_interface_icon_scale(root_font_px / 13.0);
         let dark_background =

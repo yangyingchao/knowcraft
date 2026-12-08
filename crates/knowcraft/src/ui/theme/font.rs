@@ -15,16 +15,24 @@ fn families(custom: Option<&str>) -> Vec<&str> {
 
 /// Interface text rules. GTK's built-in theme resets popover fonts with
 /// `font: initial`, so popovers and their children restate the family.
-pub(super) fn stylesheet(custom: Option<&str>) -> String {
-    let stack = families(custom)
+/// The terminal pane restates its own family so a proportional interface font
+/// cannot break its grid.
+pub(super) fn stylesheet(custom: Option<&str>, terminal: Option<&str>) -> String {
+    format!(
+        "*, popover.background, popover.background > contents, popover.background label, popover.background button {{ font-family: {}; }}\n\
+.terminal-pane {{ font-family: {}; }}\n",
+        stack(custom),
+        stack(terminal)
+    )
+}
+
+fn stack(custom: Option<&str>) -> String {
+    families(custom)
         .into_iter()
         .map(css_string)
         .chain(["monospace".to_owned()])
         .collect::<Vec<_>>()
-        .join(", ");
-    format!(
-        "*, popover.background, popover.background > contents, popover.background label, popover.background button {{ font-family: {stack}; }}\n"
-    )
+        .join(", ")
 }
 
 /// The `gtk-font-name` value for widgets that read the setting instead of CSS.

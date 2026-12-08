@@ -45,6 +45,7 @@ impl WindowContent {
         let header = layout::Header::new(window, &browser, preferences);
         let sidebar = super::build_sidebar(browser.clone(), preferences.clone(), false);
         let terminal = TerminalPane::new();
+        terminal.bind_font_changes(preferences);
         let toggling_terminal = terminal.clone();
         browser.set_terminal_toggle(Rc::new(move |location: Option<Location>| {
             toggling_terminal.open_at(location.as_ref().and_then(Location::native_path));

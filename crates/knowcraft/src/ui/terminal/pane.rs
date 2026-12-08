@@ -15,7 +15,7 @@ use gtk::{gdk, glib, prelude::*};
 
 use crate::ui::{
     browser::{BrowserView, WeakBrowserView},
-    preferences::{TERMINAL_DEFAULT_HEIGHT, TERMINAL_MIN_HEIGHT},
+    preferences::{PreferenceManager, TERMINAL_DEFAULT_HEIGHT, TERMINAL_MIN_HEIGHT},
 };
 
 use super::{
@@ -104,6 +104,21 @@ impl TerminalPane {
     /// The pane's own widget, for focus bookkeeping.
     pub(in crate::ui) fn widget(&self) -> gtk::Widget {
         self.state.area.clone().upcast()
+    }
+
+    /// Re-fits the pty grid and repaints once the terminal font changes.
+    pub(in crate::ui) fn bind_font_changes(&self, preferences: &Rc<PreferenceManager>) {
+        let weak = Rc::downgrade(&self.state);
+        preferences.bind_preference(
+            &self.state.area,
+            PreferenceManager::terminal_font,
+            move |_, _| {
+                if let Some(state) = weak.upgrade() {
+                    state.sync_grid();
+                    state.area.queue_draw();
+                }
+            },
+        );
     }
 
     /// Puts the pane under `split`, which the window layer built around the

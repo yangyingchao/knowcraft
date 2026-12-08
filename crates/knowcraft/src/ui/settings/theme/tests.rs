@@ -178,7 +178,13 @@ fn interface_font_choices_follow_the_preference_across_windows() {
             let buttons: Vec<_> = windows
                 .iter()
                 .map(|window| {
-                    let button = interface_font_choice(&preferences);
+                    let button = font_choice(
+                        &preferences,
+                        PreferenceManager::interface_font,
+                        PreferenceManager::set_interface_font,
+                        "Interface font",
+                        false,
+                    );
                     window.set_child(Some(&button));
                     window.present();
                     button

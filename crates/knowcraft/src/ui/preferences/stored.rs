@@ -124,6 +124,7 @@ impl Preferences {
             .thumbnail_workers
             .clamp(1, crate::sandbox::browser::MAX_WORKERS);
         self.interface_font = normalized_optional_text(self.interface_font.take());
+        self.terminal_font = normalized_optional_text(self.terminal_font.take());
         self.external_editor = normalized_optional_text(self.external_editor.take());
     }
 }

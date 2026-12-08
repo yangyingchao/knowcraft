@@ -173,6 +173,8 @@ pub(in crate::ui) struct Preferences {
     corner_roundness: CornerRoundness,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     interface_font: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    terminal_font: Option<String>,
     #[serde(default)]
     interface_renderer: InterfaceRenderer,
     #[serde(default)]

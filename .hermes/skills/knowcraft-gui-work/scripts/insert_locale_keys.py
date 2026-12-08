@@ -61,7 +61,7 @@ def main():
     english_path, translated_path, spec_path = sys.argv[1:]
     with open(spec_path, encoding='utf-8') as handle:
         spec = json.load(handle)
-    insert(english_path, list(spec.items()))
+    insert(english_path, [(key, key) for key in spec])
     insert(translated_path, [(key, spec[key]) for key in spec])
     with open(english_path, encoding='utf-8') as handle:
         english = json.load(handle)

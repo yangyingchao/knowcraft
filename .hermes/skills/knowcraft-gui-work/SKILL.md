@@ -38,6 +38,7 @@ metadata:
    顺序相同」。`patch` 的模糊匹配会顺手把相邻键的译文当新值写进去（曾把 `No visual preview` 的中文改掉），
    改完逐行核对 diff。插键用 `scripts/insert_locale_keys.py <en.json> <zh-CN.json> <spec.json>`
    （spec 为 `{"键": "中文译文"}`，英文值＝键本身；脚本按 key 排序插入、去掉末行多余的逗号并断言两文件键序一致）。
+   脚本曾把 spec 的中文写进英文文件，已改为英文值取 key 本身；跑完 grep 两个文件核对这两行，别只看脚本输出。
 5. 验证：编译、测试、clippy 一律用 `terminal(background=true, notify_on_complete=true)` 起后台并显式传
    `workdir`（SOUL 现行要求：不论预计耗时多短都不许在前台等编译），起完立即结束本回合，等通知再分析；**不要在同一回合里
    用 `process_manage wait` 轮询等它**——回合内的等待用户也会当成前台编译来问。

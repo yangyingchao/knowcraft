@@ -382,7 +382,24 @@ fn append_text_size_option(content: &gtk::Box, preferences: &Rc<PreferenceManage
     group.append(&super::control_row(
         "Interface font",
         "The typeface for menus, file lists, and dialogs. File previews keep a monospace font.",
-        &interface_font_choice(preferences),
+        &font_choice(
+            preferences,
+            PreferenceManager::interface_font,
+            PreferenceManager::set_interface_font,
+            "Interface font",
+            false,
+        ),
+    ));
+    group.append(&super::control_row(
+        "Terminal font",
+        "The monospace typeface for the embedded terminal.",
+        &font_choice(
+            preferences,
+            PreferenceManager::terminal_font,
+            PreferenceManager::set_terminal_font,
+            "Terminal font",
+            true,
+        ),
     ));
     let text_size_control = number_stepper(TextSize::MIN, TextSize::MAX, 1);
     crate::ui::accessibility::set_label(
@@ -477,7 +494,13 @@ fn append_text_size_option(content: &gtk::Box, preferences: &Rc<PreferenceManage
 
 /// Lists installed families when first opened. Names use the interface font:
 /// loading each family to preview it stalls opening and scrolling.
-fn interface_font_choice(preferences: &Rc<PreferenceManager>) -> gtk::MenuButton {
+fn font_choice(
+    preferences: &Rc<PreferenceManager>,
+    get: fn(&PreferenceManager) -> Option<String>,
+    set: fn(&PreferenceManager, Option<String>),
+    label: &'static str,
+    monospace_only: bool,
+) -> gtk::MenuButton {
     // An empty string stands for Default.
     let families = gtk::StringList::new(&[]);
     let query: Rc<RefCell<String>> = Rc::default();
@@ -534,7 +557,7 @@ fn interface_font_choice(preferences: &Rc<PreferenceManager>) -> gtk::MenuButton
                 return;
             };
             label.set_text(&font_label(&family));
-            check.set_visible(is_chosen_font(&preferences, &family));
+            check.set_visible(get(&preferences).as_deref().unwrap_or_default() == family);
         });
     }
     let list = gtk::ListView::new(
@@ -544,7 +567,7 @@ fn interface_font_choice(preferences: &Rc<PreferenceManager>) -> gtk::MenuButton
     list.set_single_click_activate(true);
     list.add_css_class("column-menu");
     list.add_css_class("font-choice-list");
-    crate::ui::accessibility::set_label(&list, &crate::i18n::tr("Interface font"));
+    crate::ui::accessibility::set_label(&list, &crate::i18n::tr(label));
     let scroll = gtk::ScrolledWindow::builder()
         .child(&list)
         .hscrollbar_policy(gtk::PolicyType::Never)
@@ -576,10 +599,10 @@ fn interface_font_choice(preferences: &Rc<PreferenceManager>) -> gtk::MenuButton
         .build();
     button.add_css_class("form-control");
     button.add_css_class("settings-choice");
-    crate::ui::accessibility::set_label(&button, &crate::i18n::tr("Interface font"));
+    crate::ui::accessibility::set_label(&button, &crate::i18n::tr(label));
     preferences.bind_preference(
         &button,
-        PreferenceManager::interface_font,
+        get,
         |widget, family| {
             if let Some(button) = widget.downcast_ref::<gtk::MenuButton>() {
                 super::bindings::show_choice_value(
@@ -592,7 +615,7 @@ fn interface_font_choice(preferences: &Rc<PreferenceManager>) -> gtk::MenuButton
     {
         let rows = rows.clone();
         let weak_preferences = Rc::downgrade(preferences);
-        preferences.bind_preference(&list, PreferenceManager::interface_font, move |_, _| {
+        preferences.bind_preference(&list, get, move |_, _| {
             let Some(preferences) = weak_preferences.upgrade() else {
                 return;
             };
@@ -605,9 +628,9 @@ fn interface_font_choice(preferences: &Rc<PreferenceManager>) -> gtk::MenuButton
                     .and_downcast::<gtk::StringObject>()
                     .map(|family| family.string());
                 if let Some(check) = item.child().and_then(|row| row.last_child()) {
-                    check.set_visible(
-                        family.is_some_and(|family| is_chosen_font(&preferences, &family)),
-                    );
+                    check.set_visible(family.is_some_and(|family| {
+                        get(&preferences).as_deref().unwrap_or_default() == family
+                    }));
                 }
                 true
             });
@@ -639,7 +662,7 @@ fn interface_font_choice(preferences: &Rc<PreferenceManager>) -> gtk::MenuButton
                 return;
             };
             let family = family.string();
-            preferences.set_interface_font((!family.is_empty()).then(|| family.to_string()));
+            set(&preferences, (!family.is_empty()).then(|| family.to_string()));
             if let Some(button) = weak_button.upgrade() {
                 button.popdown();
             }
@@ -648,7 +671,7 @@ fn interface_font_choice(preferences: &Rc<PreferenceManager>) -> gtk::MenuButton
     popover.connect_show(move |popover| {
         if families.n_items() == 0 {
             let names = std::iter::once(String::new())
-                .chain(installed_font_families(popover))
+                .chain(installed_font_families(popover, monospace_only))
                 .collect::<Vec<_>>();
             families.splice(0, 0, &names.iter().map(String::as_str).collect::<Vec<_>>());
         }
@@ -666,15 +689,15 @@ fn font_label(family: &str) -> String {
     }
 }
 
-fn is_chosen_font(preferences: &PreferenceManager, family: &str) -> bool {
-    preferences.interface_font().as_deref().unwrap_or_default() == family
-}
-
-fn installed_font_families(widget: &impl IsA<gtk::Widget>) -> impl Iterator<Item = String> {
+fn installed_font_families(
+    widget: &impl IsA<gtk::Widget>,
+    monospace_only: bool,
+) -> impl Iterator<Item = String> {
     let mut families = widget
         .pango_context()
         .list_families()
         .iter()
+        .filter(|family| !monospace_only || family.is_monospace())
         .map(|family| family.name().to_string())
         .collect::<Vec<_>>();
     families.sort_by_cached_key(|family| family.to_lowercase());

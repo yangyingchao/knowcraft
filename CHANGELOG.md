@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- 内嵌终端新增独立的等宽字体设置，不再跟随界面字体
 
 ### Changed
 

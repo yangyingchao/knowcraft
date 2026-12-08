@@ -227,6 +227,20 @@ impl PreferenceManager {
         self.save_preferences();
     }
 
+    /// The embedded terminal's family; `None` keeps the bundled monospace default.
+    pub fn terminal_font(&self) -> Option<String> {
+        self.preferences.borrow().terminal_font.clone()
+    }
+
+    pub fn set_terminal_font(&self, family: Option<String>) {
+        let family = super::stored::normalized_optional_text(family);
+        if self.terminal_font() == family {
+            return;
+        }
+        self.preferences.borrow_mut().terminal_font = family;
+        self.save_preferences();
+    }
+
     pub fn interface_scale(&self) -> f64 {
         snapped_root_font_px(self.text_size().root_font_px(), desktop_text_scale_factor()) / 13.0
     }
