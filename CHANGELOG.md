@@ -3,7 +3,15 @@
 ## [Unreleased]
 
 ### Added
-- 内嵌终端新增独立的等宽字体设置，不再跟随界面字体
+
+### Changed
+
+### Fixed
+
+## [v0.5.9] - 2026-12-08
+
+### Added
+- 内嵌终端新增独立的等宽字体设置，不再跟随界面字体 (6f76537db)
 
 ### Changed
 
@@ -152,7 +160,8 @@
 - 统一 settings.toml：core 字段留顶层，GUI 偏好移入 [gui] (0c71eaa)
 - 库外文件删除改走系统回收站 (d9718de)
 
-[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.8...HEAD
+[Unreleased]: https://github.com/yangyingchao/knowcraft/compare/v0.5.9...HEAD
+[v0.5.9]: https://github.com/yangyingchao/knowcraft/compare/v0.5.8...v0.5.9
 [v0.5.8]: https://github.com/yangyingchao/knowcraft/compare/v0.5.7...v0.5.8
 [v0.5.7]: https://github.com/yangyingchao/knowcraft/compare/v0.5.6...v0.5.7
 [v0.5.6]: https://github.com/yangyingchao/knowcraft/compare/v0.5.5...v0.5.6
